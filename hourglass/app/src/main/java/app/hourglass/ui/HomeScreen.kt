@@ -89,6 +89,7 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         SessionController.resync(context, reapplyFocus = false)
     }
+    val enableNotifications = rememberNotificationEnabler()
 
     val active = data.active
     val activeGoal = data.goal(active?.goalId)
@@ -107,13 +108,11 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
             )
         },
         floatingActionButton = {
-            if (active == null) {
-                ExtendedFloatingActionButton(
-                    onClick = { nav.editGoal(null) },
-                    icon = { Icon(HgIcons.Add, null) },
-                    text = { Text("New goal") },
-                )
-            }
+            ExtendedFloatingActionButton(
+                onClick = { nav.editGoal(null) },
+                icon = { Icon(HgIcons.Add, null) },
+                text = { Text("New goal") },
+            )
         },
     ) { padding ->
         LazyColumn(
@@ -142,7 +141,7 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
                     Banner(
                         "Turn on notifications to see your timer and reminders when you leave the app.",
                         "Turn on",
-                        onAction = { app.hourglass.focus.Permissions.openNotificationSettings(context) },
+                        onAction = enableNotifications,
                     )
                 }
             }

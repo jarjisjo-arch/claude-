@@ -30,7 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.hourglass.data.AppData
 import app.hourglass.focus.PermissionState
-import app.hourglass.focus.Permissions
 import app.hourglass.focus.QuietMode
 import app.hourglass.logic.firstDayOf
 import app.hourglass.session.SessionController
@@ -47,6 +46,7 @@ fun SettingsScreen(data: AppData, nav: Nav) {
     val settings = data.settings
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
+    val enableNotifications = rememberNotificationEnabler()
     val version = remember {
         try {
             val pm = context.packageManager
@@ -129,7 +129,7 @@ fun SettingsScreen(data: AppData, nav: Nav) {
             SectionTitle("Focus mode")
             PermissionRow("App blocking", perms.appBlocking, "Set up") { nav.focusSetup() }
             PermissionRow("Quiet mode (Do Not Disturb access)", perms.quietMode, "Set up") { nav.focusSetup() }
-            PermissionRow("Notifications", perms.notifications, "Turn on") { Permissions.openNotificationSettings(context) }
+            PermissionRow("Notifications", perms.notifications, "Turn on", enableNotifications)
             OutlinedButton(
                 onClick = {
                     QuietMode.deactivate(context)

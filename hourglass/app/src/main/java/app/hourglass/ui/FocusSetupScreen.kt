@@ -1,9 +1,5 @@
 package app.hourglass.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -31,7 +27,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.hourglass.focus.PermissionState
 import app.hourglass.focus.Permissions
-import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.StatusColors
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -40,10 +35,7 @@ fun FocusSetupScreen(nav: Nav) {
     val context = LocalContext.current
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) SessionController.resync(context, reapplyFocus = false)
-        else Permissions.openNotificationSettings(context)
-    }
+    val enableNotifications = rememberNotificationEnabler()
 
     Scaffold(
         topBar = {
@@ -111,13 +103,7 @@ fun FocusSetupScreen(nav: Nav) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!perms.notifications) {
-                    Button(onClick = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            Permissions.openNotificationSettings(context)
-                        }
-                    }) { Text("Allow notifications") }
+                    Button(onClick = enableNotifications) { Text("Allow notifications") }
                 }
             }
         }

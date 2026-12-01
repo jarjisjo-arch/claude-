@@ -217,3 +217,40 @@ fun timeOfDay(ms: Long): String {
     val context = LocalContext.current
     return DateFormat.getTimeFormat(context).format(Date(ms))
 }
+
+// ---- Notification permission -----------------------------------------------------------------
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * Returns an action that turns notifications on: Android's own permission question where it can
+ * still be asked, otherwise the app's notification settings.
+ */
+@Composable
+fun rememberNotificationEnabler(): () -> Unit {
+    val context = LocalContext.current
+    val permission = android.Manifest.permission.POST_NOTIFICATIONS
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            app.hourglass.session.SessionController.resync(context, reapplyFocus = false)
+        } else {
+            val activity = context.findActivity()
+            // No rationale after a refusal means Android won't ask again: send them to Settings.
+            if (activity != null && !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, permission)) {
+                app.hourglass.focus.Permissions.openNotificationSettings(context)
+            }
+        }
+    }
+    return {
+        val canAsk = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(context, permission) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (canAsk) launcher.launch(permission) else app.hourglass.focus.Permissions.openNotificationSettings(context)
+    }
+}
