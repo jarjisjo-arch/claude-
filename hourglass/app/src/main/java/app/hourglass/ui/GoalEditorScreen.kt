@@ -192,12 +192,13 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             }
 
             SectionTitle("Color")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(GoalPalette.size) { i ->
                     val selected = i == colorIndex
                     Box(
                         Modifier
                             .size(36.dp)
+                            .clickable(role = Role.RadioButton, onClickLabel = "Pick color") { colorIndex = i }
                             .then(
                                 if (selected) {
                                     Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
@@ -206,8 +207,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                                 },
                             )
                             .padding(5.dp)
-                            .background(GoalPalette.color(i), CircleShape)
-                            .clickable(role = Role.RadioButton, onClickLabel = "Pick color") { colorIndex = i },
+                            .background(GoalPalette.color(i), CircleShape),
                     )
                 }
             }
@@ -216,12 +216,13 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             Text("Apps", style = MaterialTheme.typography.titleSmall)
             Gap(8.dp)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val modes = listOf(AppMode.OFF to "Off", AppMode.BLOCK to "Block some", AppMode.ALLOW_ONLY to "Allow only")
+                val modes = listOf(AppMode.OFF to "Off", AppMode.BLOCK to "Block", AppMode.ALLOW_ONLY to "Allow only")
                 modes.forEachIndexed { i, (mode, label) ->
                     SegmentedButton(
                         selected = focus.appMode == mode,
                         onClick = { focus = focus.copy(appMode = mode) },
                         shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                        icon = {}, // no checkmark: keeps the labels from being cut off on small phones
                     ) { Text(label, maxLines = 1) }
                 }
             }
