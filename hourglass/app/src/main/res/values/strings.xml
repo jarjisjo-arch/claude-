@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Hourglass</string>
+    <string name="accessibility_label">Hourglass app blocking</string>
+    <string name="accessibility_description">Hourglass uses this only during focus sessions you start, to notice when you open an app you chose to block and show a reminder screen instead. It only learns which app is open. It can\'t read what\'s on your screen, and Hourglass has no internet access.</string>
+</resources>

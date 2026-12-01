@@ -1,0 +1,219 @@
+package app.hourglass.ui
+
+import android.text.format.DateFormat
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
+
+/** The current time, ticking every second while [fast] (a session is running), otherwise every 30 seconds. */
+@Composable
+fun rememberNow(fast: Boolean): Long {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(fast, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                val period = if (fast) 1000L else 30_000L
+                delay(period - now % period)
+            }
+        }
+    }
+    return now
+}
+
+/** Changes every time the screen comes back to the front (to re-check permissions after Settings). */
+@Composable
+fun rememberResumeTick(): Int {
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    return tick
+}
+
+@Composable
+fun GoalDot(color: Color, size: Dp = 12.dp) {
+    Box(Modifier.size(size).background(color, CircleShape))
+}
+
+/** A rounded progress bar, with an optional tick mark (the weekly minimum). */
+@Composable
+fun ProgressTrack(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    marker: Float? = null,
+    height: Dp = 10.dp,
+) {
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val markerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val radius = CornerRadius(size.height / 2, size.height / 2)
+        drawRoundRect(track, cornerRadius = radius)
+        val p = progress.coerceIn(0f, 1f)
+        if (p > 0f) {
+            val w = maxOf(size.height, size.width * p)
+            drawRoundRect(
+                color,
+                topLeft = Offset(if (rtl) size.width - w else 0f, 0f),
+                size = Size(w, size.height),
+                cornerRadius = radius,
+            )
+        }
+        marker?.takeIf { it in 0f..1f }?.let { m ->
+            val x = if (rtl) size.width * (1 - m) else size.width * m
+            drawLine(markerColor, Offset(x, -3.dp.toPx()), Offset(x, size.height + 3.dp.toPx()), strokeWidth = 2.dp.toPx())
+        }
+    }
+}
+
+@Composable
+fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = color.copy(alpha = 0.14f),
+        contentColor = color,
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(top = 20.dp, bottom = 8.dp),
+    )
+}
+
+/** − value + */
+@Composable
+fun Stepper(
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    minusEnabled: Boolean = true,
+    plusEnabled: Boolean = true,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalIconButton(onClick = onMinus, enabled = minusEnabled) { Icon(HgIcons.Remove, "Less") }
+        Text(
+            value,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.width(120.dp).padding(horizontal = 8.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        FilledTonalIconButton(onClick = onPlus, enabled = plusEnabled) { Icon(HgIcons.Add, "More") }
+    }
+}
+
+@Composable
+fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** A tinted box with an icon, a message and an optional button. */
+@Composable
+fun Banner(
+    text: String,
+    actionLabel: String?,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    warning: Boolean = true,
+) {
+    val color = if (warning) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = color.copy(alpha = 0.10f),
+    ) {
+        Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(HgIcons.Warning, null, tint = color, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+            if (actionLabel != null) TextButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+@Composable
+fun Gap(height: Dp) = Spacer(Modifier.height(height))
+
+// ---- Date and time text ----------------------------------------------------------------------
+
+// Built on each call so a language change on the phone shows up straight away.
+fun formatDayMonth(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
+fun formatWeekdayDate(date: LocalDate): String =
+    date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+fun formatRange(start: LocalDate, end: LocalDate): String = "${formatDayMonth(start)} – ${formatDayMonth(end)}"
+
+@Composable
+fun timeOfDay(ms: Long): String {
+    val context = LocalContext.current
+    return DateFormat.getTimeFormat(context).format(Date(ms))
+}

@@ -1,0 +1,52 @@
+package app.hourglass.session
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import app.hourglass.Graph
+
+class AlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            Alarms.SESSION_END -> SessionController.onPlannedEnd(context)
+            Alarms.GOAL_REACHED -> SessionController.onGoalReached(context)
+            Alarms.WEEK_ROLLOVER -> SessionController.resync(context, reapplyFocus = false)
+            Alarms.DAILY_CHECK -> Reminders.dailyCheck(context)
+        }
+    }
+}
+
+/** Buttons on the session notification. */
+class ActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            PAUSE -> SessionController.pause(context)
+            RESUME -> SessionController.resume(context)
+            STOP -> SessionController.stop(context, SessionController.StopReason.NOTIFICATION)
+        }
+    }
+
+    companion object {
+        const val PAUSE = "app.hourglass.action.PAUSE"
+        const val RESUME = "app.hourglass.action.RESUME"
+        const val STOP = "app.hourglass.action.STOP"
+    }
+}
+
+/** Alarms are cleared when the phone restarts or the app updates; this puts them back. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
+        if (action !in handled) return
+        Alarms.scheduleDaily(context, Graph.repo.data.settings, force = true)
+        val restarted = action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED
+        SessionController.resync(context, reapplyFocus = restarted)
+    }
+
+    private val handled = setOf(
+        Intent.ACTION_BOOT_COMPLETED,
+        Intent.ACTION_MY_PACKAGE_REPLACED,
+        Intent.ACTION_TIME_CHANGED,
+        Intent.ACTION_TIMEZONE_CHANGED,
+    )
+}

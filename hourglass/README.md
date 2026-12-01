@@ -1,0 +1,54 @@
+# Hourglass
+
+An Android app for weekly learning goals. Decide how many hours a week you want to give
+something, press **Start** when you begin, and Hourglass counts down what's left for the week.
+
+**Download:** [Hourglass.apk](https://github.com/jarjisjo-arch/claude-/releases/download/hourglass-latest/Hourglass.apk)
+(always the newest build; installing it over an older version keeps your data).
+
+## What it does
+
+- **Weekly goals** with a target (for example 20h) and an optional minimum (for example 15h).
+  Changing a target only affects the current week onward.
+- **Sessions**: start, pause, stop. The big clock counts down the time left this week;
+  the notification shows the same countdown while you're in other apps.
+  Pick a session length (25m to 2h, or no limit) and you're told when it's up.
+- **Pace**: "about 1h 55m a day for 4 days", plus ahead / on track / behind.
+- **Notes**: after each session, "What did you do? What's next?". The next step is shown
+  the next time you start that goal.
+- **Log time by hand** for work done without the timer.
+- **Weekly review**: goals reached or missed, hours per day, a 16-week heatmap, your best
+  time of day, all-time totals, and every session with its notes.
+- **Streaks**: weeks in a row where you reached the minimum (or the target).
+- **Reminders**: a nudge from the third day of the week when a goal falls behind, and last
+  week's results when a new week starts.
+
+### Focus mode (per goal, optional)
+
+- **Apps**: block chosen apps, or allow only chosen apps, while a session runs. Phone,
+  Settings, the keyboard and the home screen always work. Pausing or stopping the session
+  unblocks everything immediately; there is no strict mode.
+- **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
+  (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
+  keep working; other notifications wait silently in the notification shade. Your own Do Not
+  Disturb settings are never changed.
+
+## Privacy
+
+- No `INTERNET` permission: nothing can leave the phone through the app.
+- App blocking uses an accessibility service configured to receive only "which app is in front"
+  events, with `canRetrieveWindowContent="false"`, so it can't read screen content.
+- Data is one JSON file in the app's private storage.
+
+## Building
+
+Requires JDK 17+ and the Android SDK (platform 36).
+
+```sh
+./gradlew testDebugUnitTest assembleRelease
+# Render the main screens to app/build/screenshots (uses Robolectric, no phone needed):
+./gradlew testDebugUnitTest -Pscreenshots=true --tests 'app.hourglass.ScreenshotTest'
+```
+
+GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
+repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release.

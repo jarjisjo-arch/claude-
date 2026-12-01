@@ -1,0 +1,135 @@
+package app.hourglass.data
+
+import kotlinx.serialization.Serializable
+
+/** One stretch of counted time, in epoch milliseconds. */
+@Serializable
+data class Segment(val start: Long, val end: Long) {
+    val ms: Long get() = (end - start).coerceAtLeast(0)
+}
+
+/** A finished session (or a manually logged one). Pauses split it into several segments. */
+@Serializable
+data class Session(
+    val id: String,
+    val goalId: String,
+    val segments: List<Segment>,
+    val manual: Boolean = false,
+    val did: String = "",
+    val next: String = "",
+) {
+    val totalMs: Long get() = segments.sumOf { it.ms }
+    val start: Long get() = segments.minOfOrNull { it.start } ?: 0L
+    val end: Long get() = segments.maxOfOrNull { it.end } ?: 0L
+    val hasNote: Boolean get() = did.isNotBlank() || next.isNotBlank()
+}
+
+/** The session that is running (or paused) right now. */
+@Serializable
+data class ActiveSession(
+    val id: String,
+    val goalId: String,
+    val startedAt: Long,
+    val segments: List<Segment> = emptyList(),
+    /** When the current run began; null while paused. */
+    val runningSince: Long? = null,
+    /** Planned focus time for this session; null means no time limit. */
+    val plannedMs: Long? = null,
+) {
+    val isRunning: Boolean get() = runningSince != null
+
+    fun completedMs(): Long = segments.sumOf { it.ms }
+
+    fun elapsedMs(now: Long): Long =
+        completedMs() + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0L)
+
+    fun liveSegments(now: Long): List<Segment> {
+        val since = runningSince ?: return segments
+        return segments + Segment(since, maxOf(since, now))
+    }
+
+    /** When the planned time runs out, if the session is running and has a plan. */
+    fun plannedEndAt(): Long? {
+        val since = runningSince ?: return null
+        val planned = plannedMs ?: return null
+        return since + (planned - completedMs()).coerceAtLeast(0)
+    }
+}
+
+/**
+ * A weekly target that applies from [fromEpochDay] onward. Goals keep a history so that
+ * changing a target today doesn't rewrite whether past weeks were reached.
+ */
+@Serializable
+data class TargetChange(
+    val fromEpochDay: Long,
+    val targetMinutes: Int,
+    val minimumMinutes: Int? = null,
+) {
+    val targetMs: Long get() = targetMinutes * 60_000L
+    val minimumMs: Long? get() = minimumMinutes?.let { it * 60_000L }
+}
+
+@Serializable
+enum class AppMode { OFF, BLOCK, ALLOW_ONLY }
+
+@Serializable
+enum class People { EVERYONE, CONTACTS, FAVORITES, NOBODY }
+
+/** What focus mode does while a session for this goal is running. */
+@Serializable
+data class FocusConfig(
+    val appMode: AppMode = AppMode.OFF,
+    val blockedApps: List<String> = emptyList(),
+    val allowedApps: List<String> = emptyList(),
+    val quiet: Boolean = false,
+    val calls: People = People.FAVORITES,
+    val messages: People = People.FAVORITES,
+    val repeatCallers: Boolean = true,
+) {
+    /** True when app blocking would actually block something. */
+    val blocksApps: Boolean
+        get() = when (appMode) {
+            AppMode.OFF -> false
+            AppMode.BLOCK -> blockedApps.isNotEmpty()
+            AppMode.ALLOW_ONLY -> true
+        }
+
+    val isOn: Boolean get() = blocksApps || quiet
+}
+
+@Serializable
+data class Goal(
+    val id: String,
+    val name: String,
+    val colorIndex: Int = 0,
+    val targets: List<TargetChange>,
+    val createdAt: Long,
+    val focus: FocusConfig = FocusConfig(),
+)
+
+@Serializable
+data class Settings(
+    /** 0 = phone default, otherwise ISO day of week (1 = Monday ... 7 = Sunday). */
+    val weekStart: Int = 0,
+    val remindersEnabled: Boolean = true,
+    /** Minutes after midnight for the daily reminder check. */
+    val reminderMinute: Int = 19 * 60,
+    /** The session length picked last time; null means "no limit". */
+    val lastPlannedMinutes: Int? = 60,
+)
+
+@Serializable
+data class AppData(
+    val goals: List<Goal> = emptyList(),
+    val sessions: List<Session> = emptyList(),
+    val active: ActiveSession? = null,
+    val settings: Settings = Settings(),
+    /** A session that just ended and hasn't had the "what did you do?" prompt yet. */
+    val pendingNoteSessionId: String? = null,
+    /** Epoch day of the week start whose summary notification was already sent. */
+    val lastSummaryWeek: Long? = null,
+) {
+    fun goal(id: String?): Goal? = goals.firstOrNull { it.id == id }
+    fun session(id: String?): Session? = sessions.firstOrNull { it.id == id }
+}
