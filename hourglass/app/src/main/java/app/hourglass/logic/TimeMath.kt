@@ -2,6 +2,7 @@ package app.hourglass.logic
 
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
+import app.hourglass.data.Reminder
 import app.hourglass.data.Segment
 import app.hourglass.data.Session
 import app.hourglass.data.Settings
@@ -128,14 +129,23 @@ data class Pace(
 }
 
 /**
- * Pace is measured against whole days: on the first day of the week nothing is expected yet,
- * and by the start of day N, (N-1)/7 of the target should be done.
+ * Pace is measured against whole days: on the first day nothing is expected yet, and by the
+ * start of each later day a matching share of the target should be done. A goal created
+ * part-way through the week is measured from the day it was created, so a goal made today
+ * is never "behind" today.
  */
-fun pace(doneMs: Long, target: TargetChange, week: Week, now: Long): Pace {
+fun pace(doneMs: Long, target: TargetChange, week: Week, now: Long, createdAt: Long? = null): Pace {
     val today = toDate(now, week.zone)
-    val dayIndex = ChronoUnit.DAYS.between(week.startDate, today).toInt().coerceIn(0, 6)
+    val created = createdAt?.let { toDate(it, week.zone) }
+    val firstDay = if (created != null && created.isAfter(week.startDate) && !created.isAfter(week.lastDate)) {
+        created
+    } else {
+        week.startDate
+    }
+    val totalDays = ChronoUnit.DAYS.between(firstDay, week.lastDate).toInt() + 1
+    val dayIndex = ChronoUnit.DAYS.between(firstDay, today).toInt().coerceIn(0, totalDays - 1)
     val targetMs = target.targetMs
-    val expected = targetMs * dayIndex / 7
+    val expected = targetMs * dayIndex / totalDays
     val tolerance = max(15 * MINUTE, targetMs * 3 / 100)
     val diff = doneMs - expected
     val status = when {
@@ -144,7 +154,22 @@ fun pace(doneMs: Long, target: TargetChange, week: Week, now: Long): Pace {
         diff <= -tolerance -> PaceStatus.BEHIND
         else -> PaceStatus.ON_TRACK
     }
-    return Pace(doneMs, targetMs, target.minimumMs, 7 - dayIndex, expected, status)
+    return Pace(doneMs, targetMs, target.minimumMs, totalDays - dayIndex, expected, status)
+}
+
+/** The next time a reminder goes off after [after], or null if it has no days or is off. */
+fun nextReminderAt(reminder: Reminder, after: Long, zone: ZoneId): Long? {
+    if (!reminder.enabled || reminder.days.isEmpty()) return null
+    val startDate = toDate(after, zone)
+    for (offset in 0L..7L) {
+        val date = startDate.plusDays(offset)
+        if (date.dayOfWeek.value !in reminder.days) continue
+        // The local clock time on that day, so a daylight-saving change doesn't shift it by an hour.
+        val time = java.time.LocalTime.of(reminder.minuteOfDay / 60 % 24, reminder.minuteOfDay % 60)
+        val at = date.atTime(time).atZone(zone).toInstant().toEpochMilli()
+        if (at > after) return at
+    }
+    return null
 }
 
 enum class WeekResult { REACHED, MINIMUM, MISSED, IN_PROGRESS }
@@ -221,7 +246,7 @@ fun AppData.progressFor(goal: Goal, now: Long, firstDay: DayOfWeek, zone: ZoneId
     return GoalProgress(
         goal = goal,
         target = target,
-        pace = pace(done, target, week, now),
+        pace = pace(done, target, week, now, goal.createdAt),
         streak = streak(goal, weekly, week, firstDay),
         lastNote = lastNoteFor(goal.id),
     )

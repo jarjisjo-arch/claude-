@@ -25,6 +25,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +54,7 @@ fun SettingsScreen(data: AppData, nav: Nav) {
     val context = LocalContext.current
     val settings = data.settings
     val backedUp by Graph.repo.backedUp.collectAsStateWithLifecycle()
+    var pickNudgeTime by rememberSaveable { mutableStateOf(false) }
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
     val enableNotifications = rememberNotificationEnabler()
@@ -103,30 +110,30 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            SectionTitle("Reminders")
+            SectionTitle("Weekly nudges")
             SwitchRow(
-                title = "Reminders",
-                subtitle = "A nudge when a goal falls behind (from the third day of the week), and last week's " +
-                    "results when a new week starts",
+                title = "Nudge me when I fall behind",
+                subtitle = "From the third day of the week, plus last week's results when a new week starts. " +
+                    "Reminders to start a goal are set on each goal.",
                 checked = settings.remindersEnabled,
                 onChange = { on -> SessionController.updateSettings(context) { it.copy(remindersEnabled = on) } },
             )
             if (settings.remindersEnabled) {
-                Text("Remind me at", style = MaterialTheme.typography.bodyLarge)
-                Stepper(
-                    value = minuteOfDayText(context, settings.reminderMinute),
-                    onMinus = {
-                        SessionController.updateSettings(context) {
-                            it.copy(reminderMinute = (it.reminderMinute - 30).coerceAtLeast(6 * 60))
-                        }
+                OutlinedButton(onClick = { pickNudgeTime = true }) {
+                    Icon(HgIcons.Bell, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("At ${minuteOfDayText(context, settings.reminderMinute)}")
+                }
+            }
+            if (pickNudgeTime) {
+                TimePickerDialog(
+                    minuteOfDay = settings.reminderMinute,
+                    title = "Nudge me at",
+                    onPick = { minute ->
+                        SessionController.updateSettings(context) { it.copy(reminderMinute = minute) }
+                        pickNudgeTime = false
                     },
-                    onPlus = {
-                        SessionController.updateSettings(context) {
-                            it.copy(reminderMinute = (it.reminderMinute + 30).coerceAtMost(23 * 60))
-                        }
-                    },
-                    minusEnabled = settings.reminderMinute > 6 * 60,
-                    plusEnabled = settings.reminderMinute < 23 * 60,
+                    onDismiss = { pickNudgeTime = false },
                 )
             }
 
@@ -201,10 +208,3 @@ private fun PermissionRow(title: String, granted: Boolean, actionLabel: String, 
 
 private fun dayName(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, Locale.getDefault())
 
-private fun minuteOfDayText(context: android.content.Context, minute: Int): String {
-    val cal = java.util.Calendar.getInstance().apply {
-        set(java.util.Calendar.HOUR_OF_DAY, minute / 60)
-        set(java.util.Calendar.MINUTE, minute % 60)
-    }
-    return android.text.format.DateFormat.getTimeFormat(context).format(cal.time)
-}

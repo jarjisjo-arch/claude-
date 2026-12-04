@@ -7,6 +7,7 @@ import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.Goal
+import app.hourglass.data.GoalDraft
 import app.hourglass.data.Repository
 import app.hourglass.data.Segment
 import app.hourglass.data.Session
@@ -229,48 +230,53 @@ object SessionController {
 
     // ---- Goals and settings --------------------------------------------------------------
 
-    fun createGoal(
-        name: String,
-        colorIndex: Int,
-        targetMinutes: Int,
-        minimumMinutes: Int?,
-        focus: FocusConfig,
-    ): Goal {
+    fun createGoal(ctx: Context, draft: GoalDraft): Goal {
         val goal = Goal(
             id = Repository.newId(),
-            name = name.trim(),
-            colorIndex = colorIndex,
-            targets = listOf(TargetChange(LocalDate.now().toEpochDay(), targetMinutes, minimumMinutes)),
+            name = draft.name.trim(),
+            colorIndex = draft.colorIndex,
+            targets = listOf(TargetChange(LocalDate.now().toEpochDay(), draft.targetMinutes, draft.minimumMinutes)),
             createdAt = System.currentTimeMillis(),
-            focus = focus,
+            focus = draft.focus,
+            emoji = draft.emoji,
+            reminder = draft.reminder,
         )
         repo.update { it.copy(goals = it.goals + goal) }
+        Alarms.scheduleReminders(ctx, repo.data)
         return goal
     }
 
-    fun updateGoal(
-        ctx: Context,
-        id: String,
-        name: String,
-        colorIndex: Int,
-        targetMinutes: Int,
-        minimumMinutes: Int?,
-        focus: FocusConfig,
-    ) {
+    /** Saves the goal screen's changes; called as you edit, so nothing is lost when you leave. */
+    fun updateGoal(ctx: Context, id: String, draft: GoalDraft) {
+        val before = repo.data.goal(id) ?: return
         val today = LocalDate.now()
         repo.update { d ->
             d.copy(
                 goals = d.goals.map { g ->
-                    if (g.id != id) g
-                    else g.copy(name = name.trim(), colorIndex = colorIndex, focus = focus)
-                        .withTarget(targetMinutes, minimumMinutes, today)
+                    if (g.id != id) {
+                        g
+                    } else {
+                        g.copy(
+                            name = draft.name.trim().ifEmpty { g.name },
+                            colorIndex = draft.colorIndex,
+                            focus = draft.focus,
+                            emoji = draft.emoji,
+                            reminder = draft.reminder,
+                        ).withTarget(draft.targetMinutes.coerceAtLeast(5), draft.minimumMinutes, today)
+                    }
                 },
             )
         }
-        if (repo.data.active?.goalId == id) resync(ctx, reapplyFocus = true)
+        val after = repo.data.goal(id) ?: return
+        if (before.reminder != after.reminder) Alarms.scheduleReminders(ctx, repo.data)
+        if (repo.data.active?.goalId == id && (before.focus != after.focus || before.targets != after.targets)) {
+            resync(ctx, reapplyFocus = true)
+        }
     }
 
     fun deleteGoal(ctx: Context, id: String) {
+        Alarms.cancelReminder(ctx, id)
+        Notifier.cancelGoalReminder(ctx, id)
         if (repo.data.active?.goalId == id) {
             repo.update { it.copy(active = null) }
             QuietMode.deactivate(ctx)

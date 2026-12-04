@@ -226,6 +226,48 @@ class TimeMathTest {
     }
 
     @Test
+    fun aGoalCreatedTodayIsNeverBehind() {
+        val target = TargetChange(0, 5 * 60)
+        val now = at("2026-12-06T12:00") // Sunday, last day of a Monday week
+        val week = weekOf(now, DayOfWeek.MONDAY, utc)
+        val fresh = pace(0, target, week, now, createdAt = at("2026-12-06T09:00"))
+        assertEquals(PaceStatus.ON_TRACK, fresh.status)
+        assertEquals(1, fresh.daysLeft)
+        // The same goal, had it existed all week, would be behind.
+        assertEquals(PaceStatus.BEHIND, pace(0, target, week, now).status)
+    }
+
+    @Test
+    fun aGoalCreatedMidWeekIsMeasuredFromItsFirstDay() {
+        val target = TargetChange(0, 4 * 60)
+        val now = at("2026-12-05T12:00") // Saturday
+        val week = weekOf(now, DayOfWeek.MONDAY, utc)
+        // Created Thursday: Thu-Sun is 4 days, Thu and Fri are done, so half the target is expected.
+        val p = pace(0, target, week, now, createdAt = at("2026-12-03T20:00"))
+        assertEquals(2 * HOUR, p.expectedMs)
+        assertEquals(2, p.daysLeft)
+    }
+
+    @Test
+    fun remindersGoOffOnTheChosenDaysAndTime() {
+        val reminder = app.hourglass.data.Reminder(days = listOf(1, 3), minuteOfDay = 19 * 60 + 30) // Mon, Wed 19:30
+        // Tuesday afternoon: next is Wednesday 19:30.
+        assertEquals(at("2026-12-02T19:30"), app.hourglass.logic.nextReminderAt(reminder, at("2026-12-01T15:00"), utc))
+        // Wednesday 19:30 exactly: the next one is Monday.
+        assertEquals(at("2026-12-07T19:30"), app.hourglass.logic.nextReminderAt(reminder, at("2026-12-02T19:30"), utc))
+        // Turned off, or no days picked: no reminder.
+        assertEquals(null, app.hourglass.logic.nextReminderAt(reminder.copy(enabled = false), at("2026-12-01T15:00"), utc))
+        assertEquals(null, app.hourglass.logic.nextReminderAt(reminder.copy(days = emptyList()), at("2026-12-01T15:00"), utc))
+    }
+
+    @Test
+    fun remindersKeepTheirClockTimeAcrossDaylightSaving() {
+        val reminder = app.hourglass.data.Reminder(days = listOf(7), minuteOfDay = 9 * 60) // Sundays 09:00
+        val next = app.hourglass.logic.nextReminderAt(reminder, at("2026-03-28T12:00", berlin), berlin)
+        assertEquals(at("2026-03-29T09:00", berlin), next)
+    }
+
+    @Test
     fun formatting() {
         assertEquals("0m", formatDuration(0))
         assertEquals("45m", formatDuration(45 * MINUTE + 59_000))

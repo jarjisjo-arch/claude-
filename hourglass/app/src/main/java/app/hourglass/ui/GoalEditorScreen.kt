@@ -1,5 +1,8 @@
 package app.hourglass.ui
 
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,13 +10,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,6 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,37 +43,47 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
+import app.hourglass.data.Goal
+import app.hourglass.data.GoalDraft
 import app.hourglass.data.People
+import app.hourglass.data.Reminder
 import app.hourglass.focus.AppCatalog
 import app.hourglass.focus.AppInfo
 import app.hourglass.focus.PermissionState
@@ -78,51 +95,72 @@ import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
+import app.hourglass.ui.theme.OnGoalColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
 import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Calendar
+import java.util.Locale
+
+private val draftJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
+/** Keeps the goal screen's draft through screen changes and through Android restarting the app. */
+private val DraftSaver: Saver<MutableState<GoalDraft>, String> = Saver(
+    save = { draftJson.encodeToString(GoalDraft.serializer(), it.value) },
+    restore = { mutableStateOf(draftJson.decodeFromString(GoalDraft.serializer(), it)) },
+)
+
+private val emojiChoices = listOf(
+    "📖", "✍️", "🎸", "🎹", "🎨", "💻", "🗣️", "🌍", "🧠", "🧮", "🔬", "📐",
+    "🏃", "🧘", "🏋️", "⚽", "🎧", "📷", "🍳", "🌱", "🧩", "💼", "🎮", "⭐",
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
     val context = LocalContext.current
-    val existing = remember(goalId) { data.goal(goalId) }
-    val currentTarget = remember(goalId) {
-        existing?.targetFor(weekOf(now, firstDayOf(data.settings), ZoneId.systemDefault()))
-    }
-    var name by remember(goalId) { mutableStateOf(existing?.name ?: "") }
-    var targetMin by remember(goalId) { mutableIntStateOf(currentTarget?.targetMinutes ?: 5 * 60) }
-    var hasMinimum by remember(goalId) { mutableStateOf(currentTarget?.minimumMinutes != null) }
-    var minimumMin by remember(goalId) {
-        mutableIntStateOf(currentTarget?.minimumMinutes ?: roundTo30((currentTarget?.targetMinutes ?: 5 * 60) * 3 / 4))
-    }
-    var colorIndex by remember(goalId) {
-        mutableIntStateOf(existing?.colorIndex ?: nextFreeColor(data))
-    }
-    var focus by remember(goalId) { mutableStateOf(existing?.focus ?: FocusConfig()) }
-    var pickApps by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
+    val existing = data.goal(goalId)
+    var draft by rememberSaveable(goalId, saver = DraftSaver) { mutableStateOf(initialDraft(existing, data, now)) }
+    var pickApps by rememberSaveable { mutableStateOf(false) }
+    var pickEmoji by rememberSaveable { mutableStateOf(false) }
+    var pickTime by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var focusOpen by rememberSaveable { mutableStateOf(draft.focus.isOn) }
+    var minimumOpen by rememberSaveable { mutableStateOf(draft.minimumMinutes != null) }
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
+    val enableNotifications = rememberNotificationEnabler()
+    val color = GoalPalette.color(draft.colorIndex)
+    val firstDay = firstDayOf(data.settings)
 
-    fun save() {
-        val minimum = if (hasMinimum) minimumMin.coerceAtMost(targetMin) else null
-        if (existing == null) {
-            SessionController.createGoal(name, colorIndex, targetMin, minimum, focus)
-        } else {
-            SessionController.updateGoal(context, existing.id, name, colorIndex, targetMin, minimum, focus)
-        }
-        nav.back()
+    // Existing goals save as you edit, so leaving never loses anything.
+    fun change(new: GoalDraft) {
+        draft = new
+        if (existing != null) SessionController.updateGoal(context, existing.id, new)
     }
 
+    // A new goal is created when you leave with a name filled in.
+    fun leave() {
+        if (existing == null && draft.isValid) SessionController.createGoal(context, draft)
+        nav.back()
+    }
+    BackHandler { leave() }
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(if (existing == null) "New goal" else "Edit goal") },
-                navigationIcon = { IconButton(onClick = nav.back) { Icon(HgIcons.Close, "Close without saving") } },
-                actions = {
-                    TextButton(onClick = ::save, enabled = name.isNotBlank()) { Text("Save") }
+                navigationIcon = {
+                    IconButton(onClick = ::leave) { Icon(HgIcons.Back, if (existing == null) "Save and go back" else "Back") }
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { padding ->
@@ -132,175 +170,143 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 40.dp),
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(40) },
-                label = { Text("What do you want to work on?") },
-                placeholder = { Text("e.g. Spanish, Guitar, Coding") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    onClick = { pickEmoji = true },
+                    shape = CircleShape,
+                    color = color.copy(alpha = 0.18f),
+                    modifier = Modifier.size(60.dp).semantics { contentDescription = "Pick an icon" },
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        if (draft.emoji.isNotBlank()) Text(draft.emoji, fontSize = 30.sp) else Icon(HgIcons.Add, null, tint = color)
+                    }
+                }
+                Spacer(Modifier.width(14.dp))
+                OutlinedTextField(
+                    value = draft.name,
+                    onValueChange = { change(draft.copy(name = it.take(40))) },
+                    label = { Text("Goal") },
+                    placeholder = { Text("e.g. Read a book") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+            }
 
-            SectionTitle("Hours per week")
-            Stepper(
-                value = formatDuration(targetMin * MINUTE),
-                onMinus = {
-                    targetMin = (targetMin - 30).coerceAtLeast(30)
-                    if (minimumMin > targetMin) minimumMin = targetMin
-                },
-                onPlus = { targetMin = (targetMin + 30).coerceAtMost(100 * 60) },
-                minusEnabled = targetMin > 30,
-                plusEnabled = targetMin < 100 * 60,
-            )
+            SectionTitle("Time each week")
+            DurationFields(totalMinutes = draft.targetMinutes, onChange = { change(draft.copy(targetMinutes = it)) })
+            if (draft.targetMinutes < 5) {
+                Text("Give it at least 5 minutes a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
+            Gap(8.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(2, 5, 10, 20).forEach { h ->
+                listOf(1, 3, 5, 10, 20).forEach { h ->
                     FilterChip(
-                        selected = targetMin == h * 60,
-                        onClick = {
-                            targetMin = h * 60
-                            if (minimumMin > targetMin) minimumMin = roundTo30(targetMin * 3 / 4)
-                        },
+                        selected = draft.targetMinutes == h * 60,
+                        onClick = { change(draft.copy(targetMinutes = h * 60)) },
                         label = { Text("${h}h") },
                     )
                 }
             }
-            if (existing != null && currentTarget != null && currentTarget.targetMinutes != targetMin) {
-                Text(
-                    "Changes apply from this week. Past weeks keep the goal they had.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Gap(8.dp)
-            SwitchRow(
-                title = "Set a minimum too",
-                subtitle = "A week where you reach the minimum still counts toward your streak",
-                checked = hasMinimum,
-                onChange = { hasMinimum = it },
-            )
-            if (hasMinimum) {
-                Stepper(
-                    value = formatDuration(minimumMin * MINUTE),
-                    onMinus = { minimumMin = (minimumMin - 30).coerceAtLeast(30) },
-                    onPlus = { minimumMin = (minimumMin + 30).coerceAtMost(targetMin) },
-                    minusEnabled = minimumMin > 30,
-                    plusEnabled = minimumMin < targetMin,
-                )
-            }
 
             SectionTitle("Color")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 repeat(GoalPalette.size) { i ->
-                    val selected = i == colorIndex
+                    val selected = i == draft.colorIndex
                     Box(
                         Modifier
-                            .size(36.dp)
-                            .clickable(role = Role.RadioButton, onClickLabel = "Pick color") { colorIndex = i }
-                            .then(
-                                if (selected) {
-                                    Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clickable(role = Role.RadioButton, onClickLabel = "Pick color") { change(draft.copy(colorIndex = i)) }
+                            .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
                             .padding(5.dp)
                             .background(GoalPalette.color(i), CircleShape),
                     )
                 }
             }
 
-            SectionTitle("Focus mode during sessions")
-            Text("Apps", style = MaterialTheme.typography.titleSmall)
-            Gap(8.dp)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                val modes = listOf(AppMode.OFF to "Off", AppMode.BLOCK to "Block", AppMode.ALLOW_ONLY to "Allow only")
-                modes.forEachIndexed { i, (mode, label) ->
-                    SegmentedButton(
-                        selected = focus.appMode == mode,
-                        onClick = { focus = focus.copy(appMode = mode) },
-                        shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                        icon = {}, // no checkmark: keeps the labels from being cut off on small phones
-                    ) { Text(label, maxLines = 1) }
-                }
-            }
-            Gap(8.dp)
-            when (focus.appMode) {
-                AppMode.OFF -> Text(
-                    "All apps work during sessions.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AppMode.BLOCK -> {
-                    Text(
-                        "The apps you choose show a \"you're focusing\" screen instead of opening while a session runs.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Gap(8.dp)
-                    OutlinedButton(onClick = { pickApps = true }) {
-                        Text(
-                            if (focus.blockedApps.isEmpty()) "Choose apps to block"
-                            else "Blocking ${plural(focus.blockedApps.size, "app")} · change",
-                        )
-                    }
-                }
-                AppMode.ALLOW_ONLY -> {
-                    Text(
-                        "Only the apps you choose open while a session runs. Phone, Settings, your keyboard and " +
-                            "home screen always work.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Gap(8.dp)
-                    OutlinedButton(onClick = { pickApps = true }) {
-                        Text(
-                            if (focus.allowedApps.isEmpty()) "Choose allowed apps"
-                            else "${plural(focus.allowedApps.size, "app")} allowed · change",
-                        )
-                    }
-                }
-            }
-            if (focus.appMode != AppMode.OFF && !perms.appBlocking) {
-                Gap(8.dp)
-                Banner("App blocking needs a one-time setup.", "Set up", { nav.focusSetup() })
-            }
-
-            Gap(16.dp)
-            SwitchRow(
-                title = "Quiet mode",
-                subtitle = "Do Not Disturb while a session runs",
-                checked = focus.quiet,
-                onChange = { focus = focus.copy(quiet = it) },
-            )
-            if (focus.quiet) {
-                PeopleChooser("Calls from", focus.calls) { focus = focus.copy(calls = it) }
-                PeopleChooser("Texts and messages from", focus.messages) { focus = focus.copy(messages = it) }
+            SectionTitle("Reminder")
+            val reminder = draft.reminder
+            SoftCard {
                 SwitchRow(
-                    title = "Let repeat callers through",
-                    subtitle = "If someone calls twice within 15 minutes, the second call rings",
-                    checked = focus.repeatCallers,
-                    onChange = { focus = focus.copy(repeatCallers = it) },
+                    title = "Remind me to start",
+                    subtitle = if (reminder?.enabled == true) {
+                        "${daysText(reminder.days, firstDay)} at ${minuteOfDayText(context, reminder.minuteOfDay)}"
+                    } else {
+                        "A notification on the days and at the time you choose"
+                    },
+                    checked = reminder?.enabled == true,
+                    onChange = { on ->
+                        change(draft.copy(reminder = (reminder ?: Reminder()).copy(enabled = on)))
+                        if (on && !perms.notifications) enableNotifications()
+                    },
                 )
-                Text(
-                    "Favorites are the contacts you've starred in your Contacts app. Alarms, music and videos still " +
-                        "play. Other notifications wait silently in your notification shade until the session ends.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (!perms.quietMode) {
-                    Gap(8.dp)
-                    Banner("Quiet mode needs Do Not Disturb access.", "Set up", { nav.focusSetup() })
+                if (reminder?.enabled == true) {
+                    Gap(12.dp)
+                    DaysPicker(reminder.days, firstDay) { days -> change(draft.copy(reminder = reminder.copy(days = days))) }
+                    Gap(12.dp)
+                    OutlinedButton(onClick = { pickTime = true }) {
+                        Icon(HgIcons.Bell, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("At ${minuteOfDayText(context, reminder.minuteOfDay)}")
+                    }
+                    if (reminder.days.isEmpty()) {
+                        Gap(6.dp)
+                        Text("Pick at least one day.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
 
-            if (existing != null) {
-                Gap(32.dp)
-                OutlinedButton(
+            SectionTitle("Extras")
+            ExpandableCard(
+                title = "Focus mode",
+                summary = focusSummary(draft.focus),
+                open = focusOpen,
+                onToggle = { focusOpen = !focusOpen },
+            ) {
+                FocusModeSettings(
+                    focus = draft.focus,
+                    perms = perms,
+                    onChange = { change(draft.copy(focus = it)) },
+                    onPickApps = { pickApps = true },
+                    onSetup = { nav.focusSetup() },
+                )
+            }
+            Gap(12.dp)
+            ExpandableCard(
+                title = "Minimum",
+                summary = draft.minimumMinutes?.let { "${formatDuration(it * MINUTE)} still counts as a good week" } ?: "Off",
+                open = minimumOpen,
+                onToggle = { minimumOpen = !minimumOpen },
+            ) {
+                SwitchRow(
+                    title = "Count a smaller amount as a win",
+                    subtitle = "Weeks where you reach it keep your streak going",
+                    checked = draft.minimumMinutes != null,
+                    onChange = { on ->
+                        change(draft.copy(minimumMinutes = if (on) roundTo30(draft.targetMinutes * 3 / 4).coerceAtMost(draft.targetMinutes) else null))
+                    },
+                )
+                draft.minimumMinutes?.let { minimum ->
+                    Gap(8.dp)
+                    DurationFields(totalMinutes = minimum, onChange = { change(draft.copy(minimumMinutes = it.coerceAtMost(draft.targetMinutes))) })
+                }
+            }
+
+            Gap(28.dp)
+            if (existing == null) {
+                Button(
+                    onClick = ::leave,
+                    enabled = draft.isValid,
+                    modifier = Modifier.fillMaxWidth().height(56.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnGoalColor),
+                ) { Text("Create goal") }
+            } else {
+                TextButton(
                     onClick = { confirmDelete = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Icon(HgIcons.Delete, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -310,19 +316,39 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
         }
     }
 
+    if (pickEmoji) {
+        EmojiPickerDialog(
+            selected = draft.emoji,
+            onPick = {
+                change(draft.copy(emoji = it))
+                pickEmoji = false
+            },
+            onDismiss = { pickEmoji = false },
+        )
+    }
+    if (pickTime) {
+        TimePickerDialog(
+            minuteOfDay = draft.reminder?.minuteOfDay ?: (19 * 60),
+            onPick = { minute ->
+                draft.reminder?.let { change(draft.copy(reminder = it.copy(minuteOfDay = minute))) }
+                pickTime = false
+            },
+            onDismiss = { pickTime = false },
+        )
+    }
     if (pickApps) {
-        val blockMode = focus.appMode == AppMode.BLOCK
+        val blockMode = draft.focus.appMode == AppMode.BLOCK
         AppPickerDialog(
             title = if (blockMode) "Apps to block" else "Apps allowed during sessions",
-            initial = if (blockMode) focus.blockedApps else focus.allowedApps,
+            initial = if (blockMode) draft.focus.blockedApps else draft.focus.allowedApps,
             onDone = { picked ->
-                focus = if (blockMode) focus.copy(blockedApps = picked) else focus.copy(allowedApps = picked)
+                val focus = if (blockMode) draft.focus.copy(blockedApps = picked) else draft.focus.copy(allowedApps = picked)
+                change(draft.copy(focus = focus))
                 pickApps = false
             },
             onDismiss = { pickApps = false },
         )
     }
-
     if (confirmDelete && existing != null) {
         val count = data.sessions.count { it.goalId == existing.id }
         AlertDialog(
@@ -346,6 +372,227 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
+    }
+}
+
+private fun initialDraft(existing: Goal?, data: AppData, now: Long): GoalDraft {
+    if (existing == null) return GoalDraft(colorIndex = nextFreeColor(data))
+    val target = existing.targetFor(weekOf(now, firstDayOf(data.settings), ZoneId.systemDefault()))
+    return GoalDraft(
+        name = existing.name,
+        emoji = existing.emoji,
+        colorIndex = existing.colorIndex,
+        targetMinutes = target.targetMinutes,
+        minimumMinutes = target.minimumMinutes,
+        focus = existing.focus,
+        reminder = existing.reminder,
+    )
+}
+
+private fun focusSummary(focus: FocusConfig): String {
+    val parts = buildList {
+        when (focus.appMode) {
+            AppMode.OFF -> Unit
+            AppMode.BLOCK -> add(if (focus.blockedApps.isEmpty()) "No apps picked yet" else "Blocks ${plural(focus.blockedApps.size, "app")}")
+            AppMode.ALLOW_ONLY -> add("Only ${plural(focus.allowedApps.size, "app")} allowed")
+        }
+        if (focus.quiet) add("Quiet mode")
+    }
+    return if (parts.isEmpty()) "Off · block distracting apps and silence calls" else parts.joinToString(" · ")
+}
+
+/** Seven round day buttons, in the order the week starts. */
+@Composable
+private fun DaysPicker(days: List<Int>, firstDay: DayOfWeek, onChange: (List<Int>) -> Unit) {
+    val locale = Locale.getDefault()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        (0L until 7L).map { firstDay.plus(it) }.forEach { day ->
+            val on = day.value in days
+            Surface(
+                onClick = { onChange(if (on) days - day.value else (days + day.value).sorted()) },
+                shape = CircleShape,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) + if (on) ", on" else ", off" },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        day.getDisplayName(TextStyle.NARROW, locale),
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun daysText(days: List<Int>, firstDay: DayOfWeek): String {
+    if (days.size == 7) return "Every day"
+    if (days.isEmpty()) return "No days"
+    val locale = Locale.getDefault()
+    return (0L until 7L).map { firstDay.plus(it) }.filter { it.value in days }
+        .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) }
+}
+
+fun minuteOfDayText(context: android.content.Context, minute: Int): String {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, minute / 60)
+        set(Calendar.MINUTE, minute % 60)
+    }
+    return DateFormat.getTimeFormat(context).format(cal.time)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TimePickerDialog(minuteOfDay: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, title: String = "Remind me at") {
+    val context = LocalContext.current
+    val state = rememberTimePickerState(
+        initialHour = minuteOfDay / 60,
+        initialMinute = minuteOfDay % 60,
+        is24Hour = DateFormat.is24HourFormat(context),
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = { TimePicker(state = state) },
+        confirmButton = { TextButton(onClick = { onPick(state.hour * 60 + state.minute) }) { Text("OK") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmojiPickerDialog(selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Pick an icon") },
+        text = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                emojiChoices.forEach { emoji ->
+                    Surface(
+                        onClick = { onPick(emoji) },
+                        shape = CircleShape,
+                        color = if (emoji == selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) { Text(emoji, fontSize = 26.sp) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onPick("") }) { Text("No icon") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** A card that opens to show more settings, so the goal screen stays short. */
+@Composable
+private fun ExpandableCard(
+    title: String,
+    summary: String,
+    open: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Icon(if (open) HgIcons.ExpandLess else HgIcons.ExpandMore, if (open) "Close" else "Open")
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp), content = content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FocusModeSettings(
+    focus: FocusConfig,
+    perms: PermissionState,
+    onChange: (FocusConfig) -> Unit,
+    onPickApps: () -> Unit,
+    onSetup: () -> Unit,
+) {
+    Text("Apps during a session", style = MaterialTheme.typography.titleSmall)
+    Gap(8.dp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf(AppMode.OFF to "Off", AppMode.BLOCK to "Block apps", AppMode.ALLOW_ONLY to "Allow only").forEach { (mode, label) ->
+            FilterChip(
+                selected = focus.appMode == mode,
+                onClick = { onChange(focus.copy(appMode = mode)) },
+                label = { Text(label, maxLines = 1) },
+            )
+        }
+    }
+    Gap(8.dp)
+    when (focus.appMode) {
+        AppMode.OFF -> Text(
+            "All apps work during sessions.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AppMode.BLOCK -> {
+            Text(
+                "The apps you pick show a \"you're focusing\" screen instead of opening.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Gap(8.dp)
+            OutlinedButton(onClick = onPickApps) {
+                Text(if (focus.blockedApps.isEmpty()) "Pick apps to block" else "Blocking ${plural(focus.blockedApps.size, "app")} · change")
+            }
+        }
+        AppMode.ALLOW_ONLY -> {
+            Text(
+                "Only the apps you pick open. Phone, Settings, keyboard and home screen always work.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Gap(8.dp)
+            OutlinedButton(onClick = onPickApps) {
+                Text(if (focus.allowedApps.isEmpty()) "Pick allowed apps" else "${plural(focus.allowedApps.size, "app")} allowed · change")
+            }
+        }
+    }
+    if (focus.appMode != AppMode.OFF && !perms.appBlocking) {
+        TextButton(onClick = onSetup) { Text("App blocking needs a one-time setup ›") }
+    }
+    Gap(12.dp)
+    SwitchRow(
+        title = "Quiet mode",
+        subtitle = "Silence calls and notifications during a session",
+        checked = focus.quiet,
+        onChange = { onChange(focus.copy(quiet = it)) },
+    )
+    if (focus.quiet) {
+        PeopleChooser("Calls from", focus.calls) { onChange(focus.copy(calls = it)) }
+        PeopleChooser("Texts and messages from", focus.messages) { onChange(focus.copy(messages = it)) }
+        SwitchRow(
+            title = "Let repeat callers through",
+            subtitle = "If someone calls twice within 15 minutes, the second call rings",
+            checked = focus.repeatCallers,
+            onChange = { onChange(focus.copy(repeatCallers = it)) },
+        )
+        Text(
+            "Favorites are the contacts you've starred. Alarms, music and videos still play. Other " +
+                "notifications wait quietly until the session ends.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!perms.quietMode) {
+            TextButton(onClick = onSetup) { Text("Quiet mode needs a one-time setup ›") }
+        }
     }
 }
 

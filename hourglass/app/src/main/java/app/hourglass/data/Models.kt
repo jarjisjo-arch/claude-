@@ -98,6 +98,16 @@ data class FocusConfig(
     val isOn: Boolean get() = blocksApps || quiet
 }
 
+/** "Remind me to do this": on these days, at this time. */
+@Serializable
+data class Reminder(
+    /** ISO days of the week: 1 = Monday ... 7 = Sunday. */
+    val days: List<Int> = listOf(1, 2, 3, 4, 5, 6, 7),
+    /** Minutes after midnight. */
+    val minuteOfDay: Int = 19 * 60,
+    val enabled: Boolean = true,
+)
+
 @Serializable
 data class Goal(
     val id: String,
@@ -106,7 +116,11 @@ data class Goal(
     val targets: List<TargetChange>,
     val createdAt: Long,
     val focus: FocusConfig = FocusConfig(),
-)
+    val emoji: String = "",
+    val reminder: Reminder? = null,
+) {
+    fun displayName(): String = if (emoji.isBlank()) name else "$emoji $name"
+}
 
 @Serializable
 data class Settings(
@@ -132,4 +146,18 @@ data class AppData(
 ) {
     fun goal(id: String?): Goal? = goals.firstOrNull { it.id == id }
     fun session(id: String?): Session? = sessions.firstOrNull { it.id == id }
+}
+
+/** What the goal screen edits. Saved with the screen's state, so nothing typed is lost. */
+@Serializable
+data class GoalDraft(
+    val name: String = "",
+    val emoji: String = "",
+    val colorIndex: Int = 0,
+    val targetMinutes: Int = 5 * 60,
+    val minimumMinutes: Int? = null,
+    val focus: FocusConfig = FocusConfig(),
+    val reminder: Reminder? = null,
+) {
+    val isValid: Boolean get() = name.isNotBlank() && targetMinutes >= 5
 }

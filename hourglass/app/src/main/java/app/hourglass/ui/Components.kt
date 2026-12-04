@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -89,7 +91,7 @@ fun ProgressTrack(
     marker: Float? = null,
     height: Dp = 10.dp,
 ) {
-    val track = MaterialTheme.colorScheme.surfaceVariant
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val markerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier.fillMaxWidth().height(height)) {
@@ -252,5 +254,113 @@ fun rememberNotificationEnabler(): () -> Unit {
             androidx.core.content.ContextCompat.checkSelfPermission(context, permission) !=
             android.content.pm.PackageManager.PERMISSION_GRANTED
         if (canAsk) launcher.launch(permission) else app.hourglass.focus.Permissions.openNotificationSettings(context)
+    }
+}
+
+// ---- Building blocks of the redesigned screens ------------------------------------------------
+
+/** A round progress ring with content (an emoji, a clock) in the middle. */
+@Composable
+fun ProgressRing(
+    progress: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+    stroke: Dp = 12.dp,
+    trackColor: Color = color.copy(alpha = 0.18f),
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val s = stroke.toPx()
+            val diameter = size.minDimension - s
+            val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+            val arc = Size(diameter, diameter)
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(s, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawArc(trackColor, -90f, 360f, false, topLeft, arc, style = line)
+            val p = progress.coerceIn(0f, 1f)
+            if (p > 0f) drawArc(color, -90f, maxOf(p * 360f, 1f), false, topLeft, arc, style = line)
+        }
+        content()
+    }
+}
+
+/** The goal's emoji (or first letter) on a soft circle of its color. */
+@Composable
+fun GoalAvatar(emoji: String, name: String, color: Color, size: Dp = 44.dp) {
+    Box(
+        Modifier.size(size).background(color.copy(alpha = 0.18f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (emoji.isNotBlank()) {
+            Text(emoji, fontSize = (size.value * 0.48f).sp)
+        } else {
+            Text(
+                name.trim().take(1).uppercase(),
+                color = color,
+                fontSize = (size.value * 0.42f).sp,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
+}
+
+/** A whole number typed exactly, for hours and minutes. Empty while typing counts as 0. */
+@Composable
+fun NumberField(
+    value: Int,
+    onValueChange: (Int) -> Unit,
+    label: String,
+    max: Int,
+    modifier: Modifier = Modifier,
+) {
+    var text by remember { mutableStateOf(value.toString()) }
+    // Follow changes made elsewhere (a quick-pick chip) without fighting the person typing.
+    LaunchedEffect(value) { if ((text.toIntOrNull() ?: 0) != value) text = value.toString() }
+    androidx.compose.material3.OutlinedTextField(
+        value = text,
+        onValueChange = { typed ->
+            val digits = typed.filter(Char::isDigit).take(3)
+            val number = (digits.toIntOrNull() ?: 0).coerceAtMost(max)
+            text = if (digits.isEmpty()) "" else number.toString()
+            onValueChange(number)
+        },
+        label = { Text(label) },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+        ),
+        modifier = modifier,
+    )
+}
+
+/** Hours + minutes, typed exactly. [totalMinutes] in, total minutes out. */
+@Composable
+fun DurationFields(totalMinutes: Int, onChange: (Int) -> Unit, maxHours: Int = 168) {
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+        NumberField(hours, { onChange(it * 60 + minutes) }, "hours", maxHours, Modifier.weight(1f))
+        NumberField(minutes, { onChange(hours * 60 + it) }, "minutes", 59, Modifier.weight(1f))
+    }
+}
+
+/** A card with the app's rounded look. */
+@Composable
+fun SoftCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val shape = MaterialTheme.shapes.large
+    if (onClick != null) {
+        Surface(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = shape, color = color) {
+            Column(Modifier.padding(20.dp), content = content)
+        }
+    } else {
+        Surface(modifier = modifier.fillMaxWidth(), shape = shape, color = color) {
+            Column(Modifier.padding(20.dp), content = content)
+        }
     }
 }

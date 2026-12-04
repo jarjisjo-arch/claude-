@@ -20,6 +20,18 @@ import java.time.temporal.ChronoUnit
 
 /** Runs once a day: last week's summary (once per week) and a nudge for goals that fall behind. */
 object Reminders {
+    /** A goal's "Time for ..." reminder went off. */
+    fun onGoalReminder(ctx: Context, goalId: String, snoozed: Boolean) {
+        val data = Graph.repo.data
+        if (!snoozed) Alarms.scheduleReminders(ctx, data) // line up the next one
+        val goal = data.goal(goalId) ?: return
+        if (data.active?.goalId == goalId) return // already doing it
+        val now = System.currentTimeMillis()
+        val progress = data.progressFor(goal, now, firstDayOf(data.settings), ZoneId.systemDefault())
+        if (progress.pace.status == PaceStatus.REACHED) return // this week's goal is done
+        Notifier.showGoalReminder(ctx, goal, progress.pace.remainingMs)
+    }
+
     fun dailyCheck(ctx: Context) {
         val repo = Graph.repo
         val data = repo.data

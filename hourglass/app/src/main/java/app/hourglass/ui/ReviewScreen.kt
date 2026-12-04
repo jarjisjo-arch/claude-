@@ -387,7 +387,7 @@ private fun DailyChart(days: List<DayBar>) {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    if (day.totalMs >= MINUTE) formatDuration(day.totalMs) else "–",
+                    shortHours(day.totalMs),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -522,4 +522,11 @@ private fun hourText(context: Context, hour: Int): String {
         set(Calendar.MINUTE, 0)
     }
     return android.text.format.DateFormat.getTimeFormat(context).format(cal.time)
+}
+
+/** "3.4h", "25m" or "–": short enough for seven columns. */
+private fun shortHours(ms: Long): String = when {
+    ms < MINUTE -> "–"
+    ms < HOUR -> "${ms / MINUTE}m"
+    else -> String.format(Locale.getDefault(), "%.1fh", ms.toDouble() / HOUR)
 }

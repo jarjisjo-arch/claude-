@@ -4,11 +4,13 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import app.hourglass.data.AppData
 import app.hourglass.data.Settings
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.msInWeek
+import app.hourglass.logic.nextReminderAt
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import java.time.Instant
@@ -32,9 +34,10 @@ object Alarms {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private fun setExact(ctx: Context, action: String, at: Long) {
+    private fun setExact(ctx: Context, action: String, at: Long) = setExact(ctx, pending(ctx, action), at)
+
+    private fun setExact(ctx: Context, pi: PendingIntent, at: Long) {
         val am = alarmManager(ctx)
-        val pi = pending(ctx, action)
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -44,6 +47,54 @@ object Alarms {
         } catch (_: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
+    }
+
+    // ---- "Time for <goal>" reminders ------------------------------------------------------
+
+    const val GOAL_REMINDER = "app.hourglass.action.GOAL_REMINDER"
+    const val EXTRA_GOAL = "goal"
+    const val EXTRA_SNOOZED = "snoozed"
+
+    /** One alarm per goal (and one for a snoozed reminder); the data URI keeps them apart. */
+    private fun reminderPending(ctx: Context, goalId: String, snoozed: Boolean, flags: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            ctx,
+            ("reminder:$goalId:$snoozed").hashCode(),
+            Intent(ctx, AlarmReceiver::class.java)
+                .setAction(GOAL_REMINDER)
+                .setData(Uri.parse("hourglass://reminder/$goalId/${if (snoozed) "later" else "regular"}"))
+                .putExtra(EXTRA_GOAL, goalId)
+                .putExtra(EXTRA_SNOOZED, snoozed),
+            PendingIntent.FLAG_IMMUTABLE or flags,
+        )
+
+    /** Sets (or clears) each goal's next reminder. Safe to call any time. */
+    fun scheduleReminders(ctx: Context, data: AppData, now: Long = System.currentTimeMillis()) {
+        val zone = ZoneId.systemDefault()
+        for (goal in data.goals) {
+            val at = goal.reminder?.let { nextReminderAt(it, now, zone) }
+            if (at == null) {
+                cancelReminder(ctx, goal.id)
+            } else {
+                reminderPending(ctx, goal.id, snoozed = false, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setExact(ctx, it, at) }
+            }
+        }
+    }
+
+    fun cancelReminder(ctx: Context, goalId: String) {
+        val am = alarmManager(ctx)
+        for (snoozed in listOf(false, true)) {
+            reminderPending(ctx, goalId, snoozed, PendingIntent.FLAG_NO_CREATE)?.let {
+                am.cancel(it)
+                it.cancel()
+            }
+        }
+    }
+
+    /** "Later" on a reminder: ask again in [delayMs]. */
+    fun snoozeReminder(ctx: Context, goalId: String, delayMs: Long) {
+        reminderPending(ctx, goalId, snoozed = true, PendingIntent.FLAG_UPDATE_CURRENT)
+            ?.let { setExact(ctx, it, System.currentTimeMillis() + delayMs) }
     }
 
     fun cancelSession(ctx: Context) {
@@ -93,7 +144,8 @@ object Alarms {
             if (existing != null) return
         }
         val zone = ZoneId.systemDefault()
-        var next = LocalDate.now(zone).atStartOfDay(zone).plusMinutes(settings.reminderMinute.toLong())
+        val time = java.time.LocalTime.of(settings.reminderMinute / 60 % 24, settings.reminderMinute % 60)
+        var next = LocalDate.now(zone).atTime(time).atZone(zone)
         if (!next.toInstant().isAfter(Instant.now())) next = next.plusDays(1)
         am.setInexactRepeating(
             AlarmManager.RTC_WAKEUP,

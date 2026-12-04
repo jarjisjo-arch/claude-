@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -37,6 +38,7 @@ object Notifier {
     const val ID_BEHIND = 3
     const val ID_SUMMARY = 4
     const val ID_SAVE_PROBLEM = 5
+    private const val ID_GOAL_REMINDER_BASE = 2000
     private const val ID_GOAL_REACHED_BASE = 1000
 
     fun createChannels(ctx: Context) {
@@ -118,13 +120,13 @@ object Notifier {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         if (active.isRunning) {
             if (done < target) {
-                builder.setContentTitle("${goal.name}: time left this week")
+                builder.setContentTitle("${goal.displayName()}: time left this week")
                     .setWhen(now + (target - done))
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setShowWhen(true)
             } else {
-                builder.setContentTitle("${goal.name}: weekly goal reached 🎉")
+                builder.setContentTitle("${goal.displayName()}: weekly goal reached 🎉")
                     .setWhen(now - active.elapsedMs(now))
                     .setUsesChronometer(true)
                     .setShowWhen(true)
@@ -136,7 +138,7 @@ object Notifier {
             )
             builder.addAction(0, "Pause", button(ctx, ActionReceiver.PAUSE))
         } else {
-            builder.setContentTitle("${goal.name}: paused")
+            builder.setContentTitle("${goal.displayName()}: paused")
                 .setShowWhen(false)
                 .setContentText(
                     if (done < target) "${formatDuration(target - done)} left this week" else "Weekly goal reached",
@@ -196,6 +198,45 @@ object Notifier {
         }
         post(ctx, ID_BEHIND, builder.build())
     }
+
+    private fun reminderId(goalId: String) = ID_GOAL_REMINDER_BASE + (goalId.hashCode() and 0xffff)
+
+    /** "Time for Reading": Start opens the app with the timer running; Later asks again in 30 minutes. */
+    fun showGoalReminder(ctx: Context, goal: Goal, remainingMs: Long) {
+        val start = PendingIntent.getActivity(
+            ctx,
+            ("start:${goal.id}").hashCode(),
+            Intent(ctx, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_START_GOAL)
+                .setData(Uri.parse("hourglass://start/${goal.id}"))
+                .putExtra(MainActivity.EXTRA_GOAL, goal.id)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val later = PendingIntent.getBroadcast(
+            ctx,
+            ("later:${goal.id}").hashCode(),
+            Intent(ctx, ActionReceiver::class.java)
+                .setAction(ActionReceiver.REMIND_LATER)
+                .setData(Uri.parse("hourglass://later/${goal.id}"))
+                .putExtra(Alarms.EXTRA_GOAL, goal.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val title = "Time for ${goal.displayName()}"
+        val text = if (remainingMs > 0) "${formatDuration(remainingMs)} left this week. Ready?" else "Ready to start?"
+        val notification = base(ctx, CH_ALERTS)
+            .setColor(GoalPalette.argb(goal.colorIndex))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(start)
+            .setAutoCancel(true)
+            .addAction(0, "Start", start)
+            .addAction(0, "Later", later)
+            .build()
+        post(ctx, reminderId(goal.id), notification)
+    }
+
+    fun cancelGoalReminder(ctx: Context, goalId: String) = cancel(ctx, reminderId(goalId))
 
     /** A save failed (usually a full phone). Removed again as soon as a save works. */
     fun showSaveProblem(ctx: Context) {

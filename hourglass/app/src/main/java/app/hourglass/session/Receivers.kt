@@ -12,6 +12,9 @@ class AlarmReceiver : BroadcastReceiver() {
             Alarms.GOAL_REACHED -> SessionController.onGoalReached(context)
             Alarms.WEEK_ROLLOVER -> SessionController.resync(context, reapplyFocus = false)
             Alarms.DAILY_CHECK -> Reminders.dailyCheck(context)
+            Alarms.GOAL_REMINDER -> intent.getStringExtra(Alarms.EXTRA_GOAL)?.let {
+                Reminders.onGoalReminder(context, it, snoozed = intent.getBooleanExtra(Alarms.EXTRA_SNOOZED, false))
+            }
         }
     }
 }
@@ -23,6 +26,10 @@ class ActionReceiver : BroadcastReceiver() {
             PAUSE -> SessionController.pause(context)
             RESUME -> SessionController.resume(context)
             STOP -> SessionController.stop(context, SessionController.StopReason.NOTIFICATION)
+            REMIND_LATER -> intent.getStringExtra(Alarms.EXTRA_GOAL)?.let { goalId ->
+                Alarms.snoozeReminder(context, goalId, 30 * 60_000L)
+                Notifier.cancelGoalReminder(context, goalId)
+            }
         }
     }
 
@@ -30,6 +37,7 @@ class ActionReceiver : BroadcastReceiver() {
         const val PAUSE = "app.hourglass.action.PAUSE"
         const val RESUME = "app.hourglass.action.RESUME"
         const val STOP = "app.hourglass.action.STOP"
+        const val REMIND_LATER = "app.hourglass.action.REMIND_LATER"
     }
 }
 
@@ -39,6 +47,7 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in handled) return
         Alarms.scheduleDaily(context, Graph.repo.data.settings, force = true)
+        Alarms.scheduleReminders(context, Graph.repo.data)
         val restarted = action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED
         SessionController.resync(context, reapplyFocus = restarted)
     }

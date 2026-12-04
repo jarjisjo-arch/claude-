@@ -8,20 +8,24 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 
 ## What it does
 
-- **Weekly goals** with a target (for example 20h) and an optional minimum (for example 15h).
-  Changing a target only affects the current week onward.
-- **Sessions**: start, pause, stop. The big clock counts down the time left this week;
-  the notification shows the same countdown while you're in other apps.
-  Pick a session length (25m to 2h, or no limit) and you're told when it's up.
-- **Pace**: "about 1h 55m a day for 4 days", plus ahead / on track / behind.
-- **Notes**: after each session, "What did you do? What's next?". The next step is shown
-  the next time you start that goal.
-- **Log time by hand** for work done without the timer.
+- **Weekly goals** with an icon, a color and an exact weekly time (hours + minutes), plus an
+  optional minimum. Changing a target only affects the current week onward. Goals save as you
+  edit them, so leaving a screen never loses what you typed.
+- **Sessions**: press Start, pick an exact number of minutes (or no limit), and a full-screen
+  timer counts down the time you still have this week; the notification shows the same
+  countdown while you're in other apps. Pause, resume, stop.
+- **Reminders** per goal: pick the days and the time, and get a "Time for …" notification with
+  **Start** (opens the timer) and **Later** (asks again in 30 minutes). Skipped when that goal
+  is already running or this week's time is done.
+- **Pace**: "On track · 45m a day" or "Behind · 1h 20m a day to catch up". Goals created
+  mid-week are measured from the day they were created.
+- **Notes**: after each session, "What did you do? What's next?". The next step shows on the
+  goal's card and when you start it again.
+- **Add time by hand** for work done without the timer (exact hours and minutes).
 - **Weekly review**: goals reached or missed, hours per day, a 16-week heatmap, your best
   time of day, all-time totals, and every session with its notes.
-- **Streaks**: weeks in a row where you reached the minimum (or the target).
-- **Reminders**: a nudge from the third day of the week when a goal falls behind, and last
-  week's results when a new week starts.
+- **Streaks** and **weekly nudges**: a nudge when a goal falls behind, and last week's results
+  when a new week starts.
 
 ### Focus mode (per goal, optional)
 

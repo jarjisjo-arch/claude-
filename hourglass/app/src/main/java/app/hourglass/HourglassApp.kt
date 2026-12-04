@@ -12,6 +12,7 @@ class HourglassApp : Application() {
         Graph.init(this)
         Notifier.createChannels(this)
         Alarms.scheduleDaily(this, Graph.repo.data.settings)
+        Alarms.scheduleReminders(this, Graph.repo.data)
     }
 }
 

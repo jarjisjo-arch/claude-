@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +36,10 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,37 +47,47 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
 import app.hourglass.data.Session
 import app.hourglass.focus.PermissionState
-import app.hourglass.logic.HOUR
 import app.hourglass.logic.MINUTE
+import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatDuration
 import app.hourglass.logic.lastNoteFor
+import app.hourglass.logic.progressFor
 import app.hourglass.logic.toDate
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
+import app.hourglass.ui.theme.OnGoalColor
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-private val sessionLengths: List<Int?> = listOf(25, 45, 60, 90, 120, null)
+private val quickLengths = listOf(15, 25, 45, 60, 90)
 
+/** "Start <goal>": pick an exact number of minutes (or no limit), then start. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StartSessionSheet(
     goal: Goal,
     data: AppData,
+    now: Long,
     perms: PermissionState,
     onDismiss: () -> Unit,
     onSetup: () -> Unit,
     onStart: (plannedMs: Long?) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var minutes by remember { mutableStateOf(data.settings.lastPlannedMinutes) }
+    val last = data.settings.lastPlannedMinutes
+    var minutes by rememberSaveable { mutableIntStateOf(last ?: 45) }
+    var noLimit by rememberSaveable { mutableStateOf(last == null) }
     val color = GoalPalette.color(goal.colorIndex)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val progress = data.progressFor(goal, now, firstDayOf(data.settings), ZoneId.systemDefault())
+
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
@@ -83,79 +96,103 @@ fun StartSessionSheet(
                 .navigationBarsPadding(),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalDot(color, 14.dp)
-                Spacer(Modifier.width(10.dp))
-                Text("Start ${goal.name}", style = MaterialTheme.typography.headlineSmall)
+                GoalAvatar(goal.emoji, goal.name, color, 48.dp)
+                Spacer(Modifier.width(14.dp))
+                Column {
+                    Text(goal.name, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        if (progress.pace.remainingMs > 0) "${formatDuration(progress.pace.remainingMs)} left this week"
+                        else "This week's goal is done. Extra time counts too.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            data.lastNoteFor(goal.id)?.let { last ->
+            data.lastNoteFor(goal.id)?.let { note ->
                 Gap(16.dp)
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = color.copy(alpha = 0.10f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Surface(shape = MaterialTheme.shapes.medium, color = color.copy(alpha = 0.12f), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Text(
-                            "Last time · ${formatWeekdayDate(toDate(last.end, ZoneId.systemDefault()))}",
+                            "Last time · ${formatWeekdayDate(toDate(note.end, ZoneId.systemDefault()))}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        if (last.did.isNotBlank()) {
+                        if (note.did.isNotBlank()) {
                             Gap(4.dp)
-                            Text(last.did, style = MaterialTheme.typography.bodyMedium)
+                            Text(note.did, style = MaterialTheme.typography.bodyMedium)
                         }
-                        if (last.next.isNotBlank()) {
+                        if (note.next.isNotBlank()) {
                             Gap(6.dp)
-                            Text("Next: ${last.next}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                            Text("Next: ${note.next}", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
             }
-            Gap(20.dp)
-            Text("How long is this session?", style = MaterialTheme.typography.titleSmall)
-            Gap(8.dp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                sessionLengths.forEach { m ->
-                    FilterChip(
-                        selected = minutes == m,
-                        onClick = { minutes = m },
-                        label = { Text(m?.let { formatDuration(it * MINUTE) } ?: "No limit") },
-                    )
-                }
-            }
-            Text(
-                if (minutes == null) "The timer runs until you stop it."
-                else "Hourglass lets you know when the time is up. You can stop earlier.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+
+            Gap(24.dp)
+            Text("How long?", style = MaterialTheme.typography.titleMedium)
             Gap(12.dp)
-            Text("Focus mode", style = MaterialTheme.typography.titleSmall)
-            if (goal.focus.isOn) {
-                FocusStatus(goal.focus, perms, running = true, onSetup = onSetup)
-            } else {
-                Gap(4.dp)
+            if (noLimit) {
                 Text(
-                    "Off for this goal. To block apps or silence calls during sessions, edit the goal.",
-                    style = MaterialTheme.typography.bodySmall,
+                    "No limit: the timer runs until you stop it.",
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            Gap(24.dp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-                Spacer(Modifier.weight(1f))
-                Button(onClick = { onStart(minutes?.let { it * MINUTE }) }) {
-                    Icon(HgIcons.Play, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Start")
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                    FilledTonalIconButton(onClick = { minutes = (minutes - 5).coerceAtLeast(1) }, modifier = Modifier.size(52.dp)) {
+                        Icon(HgIcons.Remove, "5 minutes less")
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    NumberField(
+                        value = minutes,
+                        onValueChange = { minutes = it },
+                        label = "minutes",
+                        max = 600,
+                        modifier = Modifier.width(132.dp),
+                    )
+                    Spacer(Modifier.width(16.dp))
+                    FilledTonalIconButton(onClick = { minutes = (minutes + 5).coerceAtMost(600) }, modifier = Modifier.size(52.dp)) {
+                        Icon(HgIcons.Add, "5 minutes more")
+                    }
                 }
+            }
+            Gap(12.dp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                quickLengths.forEach { m ->
+                    FilterChip(
+                        selected = !noLimit && minutes == m,
+                        onClick = {
+                            noLimit = false
+                            minutes = m
+                        },
+                        label = { Text(formatDuration(m * MINUTE)) },
+                    )
+                }
+                FilterChip(selected = noLimit, onClick = { noLimit = !noLimit }, label = { Text("No limit") })
+            }
+            if (goal.focus.isOn) {
+                Gap(12.dp)
+                FocusStatus(goal.focus, perms, running = true, onSetup = onSetup)
+            }
+            Gap(20.dp)
+            Button(
+                onClick = { onStart(if (noLimit) null else minutes.coerceAtLeast(1) * MINUTE) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnGoalColor),
+            ) {
+                Icon(HgIcons.Play, null, Modifier.size(22.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(if (noLimit) "Start" else "Start ${formatDuration(minutes.coerceAtLeast(1) * MINUTE)}")
             }
         }
     }
 }
 
-/** "What did you do? What's next?" — shown when a session ends, or when tapping a past session. */
+/**
+ * "What did you do? What's next?" after a session (or for a past one). Tapping outside doesn't
+ * close it, and going back keeps what was typed.
+ */
 @Composable
 fun NoteDialog(
     session: Session,
@@ -167,16 +204,17 @@ fun NoteDialog(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    var did by remember(session.id) { mutableStateOf(session.did) }
-    var next by remember(session.id) { mutableStateOf(session.next) }
-    var confirmDelete by remember(session.id) { mutableStateOf(false) }
+    var did by rememberSaveable(session.id) { mutableStateOf(session.did) }
+    var next by rememberSaveable(session.id) { mutableStateOf(session.next) }
+    var confirmDelete by rememberSaveable(session.id) { mutableStateOf(false) }
     val goalName = goal?.name ?: "this goal"
+    val typedSomething = did != session.did || next != session.next
 
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this session?") },
-            text = { Text("${formatDuration(session.totalMs)} will be removed from $goalName.") },
+            text = { Text("${formatDuration(session.totalMs)} will be taken off $goalName.") },
             confirmButton = {
                 TextButton(
                     onClick = onDelete,
@@ -189,10 +227,9 @@ fun NoteDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(if (justFinished) "Nice work: ${formatDuration(session.totalMs)}" else "Session notes")
-        },
+        onDismissRequest = { if (typedSomething) onSave(did, next) else onDismiss() },
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = { Text(if (justFinished) "Nice work: ${formatDuration(session.totalMs)}" else "Session notes") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (weekDoneMs != null && weekTargetMs != null) {
@@ -230,22 +267,23 @@ fun NoteDialog(
     )
 }
 
-/** For time done without the timer ("I practiced for an hour this morning"). */
+/** Time done without the timer, typed exactly in hours and minutes. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun ManualLogDialog(data: AppData, onDismiss: () -> Unit) {
+fun ManualLogDialog(data: AppData, initialGoalId: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val today = LocalDate.now()
-    var goalId by remember { mutableStateOf(data.goals.firstOrNull()?.id) }
-    var durationMs by remember { mutableLongStateOf(HOUR) }
-    var date by remember { mutableStateOf(today) }
-    var did by remember { mutableStateOf("") }
-    var pickDate by remember { mutableStateOf(false) }
+    var goalId by rememberSaveable { mutableStateOf(initialGoalId ?: data.goals.firstOrNull()?.id) }
+    var minutes by rememberSaveable { mutableIntStateOf(60) }
+    var dateEpochDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    var did by rememberSaveable { mutableStateOf("") }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    val date = LocalDate.ofEpochDay(dateEpochDay)
 
     if (pickDate) {
         val utcToday = today.toEpochDay() * 86_400_000L
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = date.toEpochDay() * 86_400_000L,
+            initialSelectedDateMillis = dateEpochDay * 86_400_000L,
             selectableDates = object : SelectableDates {
                 override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= utcToday
                 override fun isSelectableYear(year: Int) = year <= today.year
@@ -256,7 +294,7 @@ fun ManualLogDialog(data: AppData, onDismiss: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
-                        date = java.time.Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+                        dateEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
                     }
                     pickDate = false
                 }) { Text("OK") }
@@ -268,33 +306,34 @@ fun ManualLogDialog(data: AppData, onDismiss: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Log time") },
+        properties = DialogProperties(dismissOnClickOutside = false),
+        title = { Text("Add time by hand") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Goal", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    data.goals.forEach { g ->
-                        FilterChip(
-                            selected = goalId == g.id,
-                            onClick = { goalId = g.id },
-                            label = { Text(g.name) },
-                            leadingIcon = { GoalDot(GoalPalette.color(g.colorIndex), 10.dp) },
-                        )
+                if (data.goals.size > 1) {
+                    Text("Goal", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        data.goals.forEach { g ->
+                            FilterChip(
+                                selected = goalId == g.id,
+                                onClick = { goalId = g.id },
+                                label = { Text(g.displayName()) },
+                            )
+                        }
+                    }
+                    Gap(12.dp)
+                } else {
+                    data.goal(goalId)?.let {
+                        Text(it.displayName(), style = MaterialTheme.typography.titleMedium)
+                        Gap(12.dp)
                     }
                 }
-                Gap(12.dp)
                 Text("How long", style = MaterialTheme.typography.titleSmall)
-                Gap(4.dp)
-                Stepper(
-                    value = formatDuration(durationMs),
-                    onMinus = { durationMs = (durationMs - 15 * MINUTE).coerceAtLeast(15 * MINUTE) },
-                    onPlus = { durationMs = (durationMs + 15 * MINUTE).coerceAtMost(16 * HOUR) },
-                    minusEnabled = durationMs > 15 * MINUTE,
-                    plusEnabled = durationMs < 16 * HOUR,
-                )
+                Gap(6.dp)
+                DurationFields(totalMinutes = minutes, onChange = { minutes = it }, maxHours = 16)
                 Gap(12.dp)
                 Text("When", style = MaterialTheme.typography.titleSmall)
-                Gap(4.dp)
+                Gap(6.dp)
                 OutlinedButton(onClick = { pickDate = true }) {
                     Text(
                         when (date) {
@@ -316,12 +355,12 @@ fun ManualLogDialog(data: AppData, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(
-                enabled = goalId != null,
+                enabled = goalId != null && minutes > 0,
                 onClick = {
-                    goalId?.let { SessionController.logManual(context, it, date, durationMs, did) }
+                    goalId?.let { SessionController.logManual(context, it, date, minutes * MINUTE, did) }
                     onDismiss()
                 },
-            ) { Text("Save") }
+            ) { Text("Add ${formatDuration(minutes * MINUTE)}") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
