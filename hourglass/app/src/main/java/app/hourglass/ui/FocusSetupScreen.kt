@@ -3,7 +3,6 @@ package app.hourglass.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -62,25 +61,34 @@ fun FocusSetupScreen(nav: Nav) {
 
             SetupCard(title = "1. App blocking", done = perms.appBlocking) {
                 Text(
-                    "Android counts app blocking as an accessibility feature. Hourglass only uses it to see which app " +
-                        "is open. It can't read what's on your screen, and the app has no internet access.",
+                    "Two switches let Hourglass notice when you open a blocked app and show the \"you're focusing\" " +
+                        "screen over it. It only checks which app is open, never what's on your screen, and the app " +
+                        "has no internet access.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!perms.appBlocking) {
-                    Step(
-                        "1",
-                        "Tap Open accessibility settings. Find Hourglass (it may be under \"Downloaded apps\" or " +
-                            "\"Installed apps\") and turn it on.",
+                    PermissionStep(
+                        title = "Usage access",
+                        text = "Find Hourglass in the list and turn on \"Permit usage access\".",
+                        done = perms.usageAccess,
+                        button = "Open usage access",
+                        onClick = { Permissions.openUsageAccess(context) },
                     )
-                    Step(
-                        "2",
-                        "If Android says it's a \"restricted setting\", come back and tap Open app info. Tap ⋮ in the top " +
-                            "corner, choose Allow restricted settings, then do step 1 again.",
+                    PermissionStep(
+                        title = "Display over other apps",
+                        text = "Turn on \"Allow display over other apps\" for Hourglass.",
+                        done = perms.overlay,
+                        button = "Open this setting",
+                        onClick = { Permissions.openOverlaySettings(context) },
                     )
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { Permissions.openAccessibilitySettings(context) }) { Text("Open accessibility settings") }
-                        OutlinedButton(onClick = { Permissions.openAppInfo(context) }) { Text("Open app info") }
-                    }
+                    Text(
+                        "If Android says a setting is restricted (it does this for apps installed from a link): tap " +
+                            "Open app info, tap ⋮ in the top corner, choose Allow restricted settings, then try the " +
+                            "switch again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { Permissions.openAppInfo(context) }) { Text("Open app info") }
                 }
             }
 
@@ -106,6 +114,20 @@ fun FocusSetupScreen(nav: Nav) {
                     Button(onClick = enableNotifications) { Text("Allow notifications") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PermissionStep(title: String, text: String, done: Boolean, button: String, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (done) StatusChip("✓ On", StatusColors.good)
+        }
+        if (!done) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = onClick) { Text(button) }
         }
     }
 }

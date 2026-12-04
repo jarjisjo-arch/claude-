@@ -12,7 +12,7 @@ import app.hourglass.data.Segment
 import app.hourglass.data.Session
 import app.hourglass.data.Settings
 import app.hourglass.data.TargetChange
-import app.hourglass.focus.BlockerService
+import app.hourglass.focus.FocusService
 import app.hourglass.focus.QuietMode
 import app.hourglass.logic.MINUTE
 import app.hourglass.logic.dayStartMs
@@ -102,6 +102,7 @@ object SessionController {
         QuietMode.deactivate(ctx)
         Alarms.cancelSession(ctx)
         Notifier.cancel(ctx, Notifier.ID_SESSION)
+        FocusService.sync(ctx)
         val session = saved
         if (session == null) {
             if (hadSession) {
@@ -152,6 +153,7 @@ object SessionController {
         if (active == null) {
             Notifier.cancel(ctx, Notifier.ID_SESSION)
             Alarms.cancelSession(ctx)
+            FocusService.sync(ctx)
             if (reapplyFocus) QuietMode.deactivate(ctx)
             return
         }
@@ -173,7 +175,7 @@ object SessionController {
         val now = System.currentTimeMillis()
         Alarms.rescheduleSession(ctx, data, now)
         Notifier.showSession(ctx, data, now)
-        BlockerService.instance?.enforceNow()
+        FocusService.sync(ctx)
     }
 
     // ---- Notes and history ----------------------------------------------------------------
@@ -274,6 +276,7 @@ object SessionController {
             QuietMode.deactivate(ctx)
             Alarms.cancelSession(ctx)
             Notifier.cancel(ctx, Notifier.ID_SESSION)
+            FocusService.sync(ctx)
         }
         repo.update { d ->
             val pendingGoal = d.session(d.pendingNoteSessionId)?.goalId

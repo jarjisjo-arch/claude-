@@ -27,7 +27,9 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 
 - **Apps**: block chosen apps, or allow only chosen apps, while a session runs. Phone,
   Settings, the keyboard and the home screen always work. Pausing or stopping the session
-  unblocks everything immediately; there is no strict mode.
+  unblocks everything immediately; there is no strict mode. Needs two one-time switches:
+  *Usage access* and *Display over other apps* (on Android 15+, first App info → ⋮ →
+  *Allow restricted settings*).
 - **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
   (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
   keep working; other notifications wait silently in the notification shade. Your own Do Not
@@ -36,8 +38,10 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 ## Privacy
 
 - No `INTERNET` permission: nothing can leave the phone through the app.
-- App blocking uses an accessibility service configured to receive only "which app is in front"
-  events, with `canRetrieveWindowContent="false"`, so it can't read screen content.
+- No accessibility service. Google Play Protect's enhanced fraud protection blocks installing
+  apps from a link when they declare one, so app blocking instead uses a foreground service that,
+  only while a blocking session runs, reads the last few seconds of app-switch events (Usage
+  access) and shows the block screen (Display over other apps). It can't read screen content.
 - Data is one JSON file in the app's private storage.
 
 ## Building

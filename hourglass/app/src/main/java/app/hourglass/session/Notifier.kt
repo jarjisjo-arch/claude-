@@ -88,14 +88,23 @@ object Notifier {
         .setSmallIcon(R.drawable.ic_stat_hourglass)
         .setContentIntent(openApp(ctx))
 
-    /** The ongoing notification: the header clock counts down the time left this week. */
+    /** Posts (or removes) the ongoing session notification. */
     fun showSession(ctx: Context, data: AppData, now: Long) {
-        val active = data.active
-        val goal = data.goal(active?.goalId)
-        if (active == null || goal == null) {
-            cancel(ctx, ID_SESSION)
-            return
-        }
+        val notification = buildSession(ctx, data, now)
+        if (notification == null) cancel(ctx, ID_SESSION) else post(ctx, ID_SESSION, notification)
+    }
+
+    /** Only used if app blocking ever runs without a session (it then stops at once). */
+    fun focusPlaceholder(ctx: Context): Notification = base(ctx, CH_SESSION)
+        .setContentTitle("Hourglass focus mode")
+        .setOngoing(true)
+        .setSilent(true)
+        .build()
+
+    /** The ongoing notification: the header clock counts down the time left this week. */
+    fun buildSession(ctx: Context, data: AppData, now: Long): Notification? {
+        val active = data.active ?: return null
+        val goal = data.goal(active.goalId) ?: return null
         val week = weekOf(now, firstDayOf(data.settings), ZoneId.systemDefault())
         val done = data.msInWeek(goal.id, week, now)
         val target = goal.targetFor(week).targetMs
@@ -134,7 +143,7 @@ object Notifier {
             builder.addAction(0, "Resume", button(ctx, ActionReceiver.RESUME))
         }
         builder.addAction(0, "Stop", button(ctx, ActionReceiver.STOP))
-        post(ctx, ID_SESSION, builder.build())
+        return builder.build()
     }
 
     fun showSessionSaved(ctx: Context, goal: Goal, session: Session, doneMs: Long, targetMs: Long, completed: Boolean) {

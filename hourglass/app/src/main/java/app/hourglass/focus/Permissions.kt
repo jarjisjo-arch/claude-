@@ -1,21 +1,30 @@
 package app.hourglass.focus
 
-import android.content.ComponentName
+import android.Manifest
+import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Process
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
 
 /** What focus mode and the timer are allowed to do right now. */
 data class PermissionState(
-    val appBlocking: Boolean,
+    /** Usage access: lets Hourglass see which app is open. */
+    val usageAccess: Boolean,
+    /** Display over other apps: lets Hourglass show the block screen over another app. */
+    val overlay: Boolean,
     val quietMode: Boolean,
     val notifications: Boolean,
 ) {
+    val appBlocking: Boolean get() = usageAccess && overlay
+
     companion object {
         fun read(ctx: Context) = PermissionState(
-            appBlocking = Permissions.appBlockingEnabled(ctx),
+            usageAccess = Permissions.usageAccess(ctx),
+            overlay = Permissions.overlay(ctx),
             quietMode = QuietMode.hasAccess(ctx),
             notifications = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
         )
@@ -23,15 +32,30 @@ data class PermissionState(
 }
 
 object Permissions {
-    fun appBlockingEnabled(ctx: Context): Boolean {
-        val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            ?: return false
-        val me = ComponentName(ctx, BlockerService::class.java)
-        return enabled.split(':').any { ComponentName.unflattenFromString(it.trim()) == me }
+    fun usageAccess(ctx: Context): Boolean {
+        val appOps = ctx.getSystemService(AppOpsManager::class.java) ?: return false
+        val mode = appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), ctx.packageName)
+        return if (mode == AppOpsManager.MODE_DEFAULT) {
+            ctx.checkSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) == PackageManager.PERMISSION_GRANTED
+        } else {
+            mode == AppOpsManager.MODE_ALLOWED
+        }
     }
 
-    fun openAccessibilitySettings(ctx: Context) =
-        launch(ctx, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    fun overlay(ctx: Context): Boolean = Settings.canDrawOverlays(ctx)
+
+    fun canBlockApps(ctx: Context): Boolean = usageAccess(ctx) && overlay(ctx)
+
+    /** Opens Hourglass's own Usage access switch where the phone supports it, otherwise the list. */
+    fun openUsageAccess(ctx: Context) {
+        val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
+        if (!tryLaunch(ctx, direct)) launch(ctx, Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+    }
+
+    fun openOverlaySettings(ctx: Context) {
+        val direct = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", ctx.packageName, null))
+        if (!tryLaunch(ctx, direct)) launch(ctx, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+    }
 
     fun openAppInfo(ctx: Context) =
         launch(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
@@ -42,18 +66,17 @@ object Permissions {
     fun openNotificationSettings(ctx: Context) =
         launch(ctx, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName))
 
+    private fun tryLaunch(ctx: Context, intent: Intent): Boolean = try {
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     private fun launch(ctx: Context, intent: Intent) {
-        try {
-            ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-            // Some phones lack a specific settings page; fall back to the app's info page.
-            try {
-                ctx.startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            } catch (_: Exception) {
-            }
+        // Some phones lack a specific settings page; fall back to the app's info page.
+        if (!tryLaunch(ctx, intent)) {
+            tryLaunch(ctx, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
         }
     }
 }

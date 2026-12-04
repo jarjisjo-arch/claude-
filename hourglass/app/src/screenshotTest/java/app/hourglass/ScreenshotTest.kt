@@ -172,7 +172,7 @@ class ScreenshotTest {
         StartSessionSheet(
             goal = data.goals[1],
             data = data,
-            perms = PermissionState(appBlocking = true, quietMode = true, notifications = true),
+            perms = PermissionState(usageAccess = true, overlay = true, quietMode = true, notifications = true),
             onDismiss = {},
             onSetup = {},
             onStart = {},

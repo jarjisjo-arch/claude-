@@ -146,8 +146,9 @@ fun SettingsScreen(data: AppData, nav: Nav) {
             SectionTitle("Privacy")
             Text(
                 "Hourglass has no internet access, so nothing you enter can leave your phone through the app. Your " +
-                    "goals and notes are stored on this phone (and in your phone's own backup, if you use one). App " +
-                    "blocking only learns which app is open. It can't read what's on your screen.",
+                    "goals and notes are stored on this phone (and in your phone's own backup, if you use one). " +
+                    "During a session that blocks apps, Hourglass uses Usage access to check which app you just " +
+                    "opened. It can't read what's on your screen.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             HorizontalDivider(Modifier.padding(vertical = 20.dp))
