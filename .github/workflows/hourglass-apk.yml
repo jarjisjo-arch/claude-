@@ -26,9 +26,15 @@ jobs:
       run:
         working-directory: hourglass
     steps:
-      - uses: actions/checkout@v5
+      # Actions are pinned to exact commits (a tag like "v5" can be moved to different code).
+      # To update: take the new release's commit SHA from its GitHub release page.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-java@v5
+      - name: Check the Gradle wrapper is the official one
+        # SHA-256 of the 8.14.3 wrapper JAR from https://gradle.org/release-checksums/
+        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check --strict
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: '17'

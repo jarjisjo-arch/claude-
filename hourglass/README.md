@@ -42,7 +42,16 @@ something, press **Start** when you begin, and Hourglass counts down what's left
   apps from a link when they declare one, so app blocking instead uses a foreground service that,
   only while a blocking session runs, reads the last few seconds of app-switch events (Usage
   access) and shows the block screen (Display over other apps). It can't read screen content.
-- Data is one JSON file in the app's private storage.
+- Data is one JSON file in the app's private storage. Saves go to a temporary file that is flushed
+  to storage and then swapped in with one atomic rename, so a failed or interrupted save never
+  damages the saved data. A failed save is shown in the app (and as a notification if it happened
+  in the background), kept in memory and retried until it works; unreadable data is kept aside
+  and reported instead of being overwritten.
+- Backup: Settings → *Include in phone backup* (on by default). Backup rules
+  (`res/xml/data_extraction_rules.xml`, `backup_rules.xml`) include only the data file. Turning
+  it off moves the file to the app's no-backup folder, which Android never copies anywhere.
+- Not encrypted by the app on purpose: Android already encrypts app storage, and an app-held key
+  can't be restored on a new phone, so it would make backups unreadable.
 
 ## Building
 
@@ -55,4 +64,6 @@ Requires JDK 17+ and the Android SDK (platform 36).
 ```
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
-repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release.
+repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
+it uses are pinned to exact commit SHAs, and the Gradle distribution and wrapper JAR are checked
+against Gradle's published SHA-256 checksums.

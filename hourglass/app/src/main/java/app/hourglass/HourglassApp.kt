@@ -21,6 +21,14 @@ object Graph {
         private set
 
     fun init(app: Application) {
-        if (!::repo.isInitialized) repo = Repository(File(app.filesDir, "hourglass.json"))
+        if (::repo.isInitialized) return
+        repo = Repository(
+            // Included in the phone's backup (see res/xml/data_extraction_rules.xml).
+            backedUpFile = File(app.filesDir, "hourglass.json"),
+            // Android never backs up this folder: used when backup is switched off in Settings.
+            localOnlyFile = File(app.noBackupFilesDir, "hourglass.json"),
+            onSaveFailed = { Notifier.showSaveProblem(app) },
+            onSaveRecovered = { Notifier.cancel(app, Notifier.ID_SAVE_PROBLEM) },
+        )
     }
 }

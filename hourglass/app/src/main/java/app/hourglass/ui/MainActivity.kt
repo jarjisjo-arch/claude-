@@ -37,6 +37,12 @@ class MainActivity : ComponentActivity() {
         // Keep the notification and alarms in step with the saved state.
         SessionController.resync(this, reapplyFocus = false)
     }
+
+    override fun onStop() {
+        super.onStop()
+        // If a save failed earlier, try again before Android might stop the app.
+        Graph.repo.retrySave()
+    }
 }
 
 sealed interface Screen {

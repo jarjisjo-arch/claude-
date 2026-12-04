@@ -2,6 +2,7 @@ package app.hourglass.ui
 
 import android.Manifest
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hourglass.Graph
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
@@ -91,6 +94,9 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
     }
     val enableNotifications = rememberNotificationEnabler()
 
+    val saveProblem by Graph.repo.saveProblem.collectAsStateWithLifecycle()
+    val loadProblem by Graph.repo.loadProblem.collectAsStateWithLifecycle()
+
     val active = data.active
     val activeGoal = data.goal(active?.goalId)
     val needsFocusSetup = data.goals.any {
@@ -134,6 +140,24 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            saveProblem?.let { problem ->
+                item(key = "save-problem") {
+                    Banner(
+                        "Hourglass couldn't save your latest changes. $problem They're kept while the app is open.",
+                        "Try again",
+                        onAction = {
+                            if (!Graph.repo.retrySave()) {
+                                Toast.makeText(context, "Still couldn't save. Free up some storage and try again.", Toast.LENGTH_LONG).show()
+                            }
+                        },
+                    )
+                }
+            }
+            loadProblem?.let { problem ->
+                item(key = "load-problem") {
+                    Banner(problem, "OK", onAction = { Graph.repo.dismissLoadProblem() })
                 }
             }
             if (!perms.notifications && data.goals.isNotEmpty()) {

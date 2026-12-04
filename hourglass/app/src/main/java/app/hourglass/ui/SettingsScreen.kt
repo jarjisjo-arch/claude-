@@ -23,11 +23,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.hourglass.Graph
 import app.hourglass.data.AppData
 import app.hourglass.focus.PermissionState
 import app.hourglass.focus.QuietMode
@@ -44,6 +47,7 @@ import java.util.Locale
 fun SettingsScreen(data: AppData, nav: Nav) {
     val context = LocalContext.current
     val settings = data.settings
+    val backedUp by Graph.repo.backedUp.collectAsStateWithLifecycle()
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
     val enableNotifications = rememberNotificationEnabler()
@@ -143,10 +147,30 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            SectionTitle("Privacy")
+            SectionTitle("Privacy and backup")
+            SwitchRow(
+                title = "Include in phone backup",
+                subtitle = if (backedUp) {
+                    "On: your goals and notes are part of your phone's Google backup, so they come back when you " +
+                        "set up a new phone."
+                } else {
+                    "Off: your goals and notes stay only on this phone. If you uninstall Hourglass or lose the " +
+                        "phone, they're gone."
+                },
+                checked = backedUp,
+                onChange = { on ->
+                    if (!Graph.repo.setBackedUp(on)) {
+                        Toast.makeText(
+                            context,
+                            "Couldn't change this. Your phone may be out of storage.",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+            )
+            Gap(8.dp)
             Text(
-                "Hourglass has no internet access, so nothing you enter can leave your phone through the app. Your " +
-                    "goals and notes are stored on this phone (and in your phone's own backup, if you use one). " +
+                "Hourglass has no internet access, so nothing you enter can leave your phone through the app. " +
                     "During a session that blocks apps, Hourglass uses Usage access to check which app you just " +
                     "opened. It can't read what's on your screen.",
                 style = MaterialTheme.typography.bodyMedium,

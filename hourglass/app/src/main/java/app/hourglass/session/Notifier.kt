@@ -36,6 +36,7 @@ object Notifier {
     const val ID_SESSION_DONE = 2
     const val ID_BEHIND = 3
     const val ID_SUMMARY = 4
+    const val ID_SAVE_PROBLEM = 5
     private const val ID_GOAL_REACHED_BASE = 1000
 
     fun createChannels(ctx: Context) {
@@ -194,6 +195,19 @@ object Notifier {
                 .setStyle(style)
         }
         post(ctx, ID_BEHIND, builder.build())
+    }
+
+    /** A save failed (usually a full phone). Removed again as soon as a save works. */
+    fun showSaveProblem(ctx: Context) {
+        val text = "Your latest changes aren't saved yet, maybe because your phone is out of storage. " +
+            "Free up some space, then open Hourglass to save them."
+        val notification = base(ctx, CH_ALERTS)
+            .setContentTitle("Hourglass couldn't save")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+        post(ctx, ID_SAVE_PROBLEM, notification)
     }
 
     fun showWeeklySummary(ctx: Context, title: String, lines: List<String>) {

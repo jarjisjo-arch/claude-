@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+: what goes into the phone's cloud backup and into phone-to-phone transfers.
+    Only the data file, and only while "Include in phone backup" is on in Settings; when it's off
+    the file lives in the no-backup folder, which Android never copies anywhere.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="hourglass.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="hourglass.json" />
+    </device-transfer>
+</data-extraction-rules>
