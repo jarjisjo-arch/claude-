@@ -41,7 +41,8 @@ Closing the add/edit sheet keeps what you typed.
   Settings, the keyboard and the home screen always work. Pausing or stopping the session
   unblocks everything immediately; there is no strict mode. Needs two one-time switches:
   *Usage access* and *Display over other apps* (on Android 15+, first App info → ⋮ →
-  *Allow restricted settings*).
+  *Allow restricted settings*). Settings → *Turn off app blocking* turns it off in every goal
+  at once and opens both phone pages so Hourglass's access can be switched off again.
 - **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
   (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
   keep working; other notifications wait silently in the notification shade. Your own Do Not
@@ -50,20 +51,32 @@ Closing the add/edit sheet keeps what you typed.
 ## Privacy
 
 - No `INTERNET` permission: nothing can leave the phone through the app.
-- No accessibility service. Google Play Protect's enhanced fraud protection blocks installing
-  apps from a link when they declare one, so app blocking instead uses a foreground service that,
-  only while a blocking session runs, reads the last few seconds of app-switch events (Usage
-  access) and shows the block screen (Display over other apps). It can't read screen content.
-- Data is one JSON file in the app's private storage. Saves go to a temporary file that is flushed
-  to storage and then swapped in with one atomic rename, so a failed or interrupted save never
-  damages the saved data. A failed save is shown in the app (and as a notification if it happened
-  in the background), kept in memory and retried until it works; unreadable data is kept aside
-  and reported instead of being overwritten.
-- Backup: Settings → *Include in phone backup* (on by default). Backup rules
-  (`res/xml/data_extraction_rules.xml`, `backup_rules.xml`) include only the data file. Turning
-  it off moves the file to the app's no-backup folder, which Android never copies anywhere.
-- Not encrypted by the app on purpose: Android already encrypts app storage, and an app-held key
-  can't be restored on a new phone, so it would make backups unreadable.
+- **Stored only on this phone, encrypted.** The data is one file in Android's no-backup folder,
+  encrypted with AES-256-GCM. Its key is random and is itself locked by a key in the Android
+  Keystore, which can't be copied off the phone, so a copy of the file is unreadable anywhere
+  else. (Android's own storage encryption still applies underneath.) Plain copies left by older
+  versions are converted once and deleted.
+- **No backup.** `android:allowBackup="false"`, and `res/xml/data_extraction_rules.xml` leaves
+  every folder out of cloud backup and phone-to-phone transfer. The consequence: uninstalling
+  the app, clearing its storage or losing the phone deletes the data, and it can't be moved to a
+  new phone. A Google backup made by an older version may still hold the data from then; it is
+  never restored into this version.
+- **Saving.** Each save goes to a temporary file that is flushed to storage and then swapped in
+  with one atomic rename, so a failed or interrupted save never damages the saved data. A failed
+  save is shown in the app (and as a notification if it happened in the background), kept in
+  memory and retried until it works. Unreadable data is kept aside and reported instead of being
+  overwritten. If the Keystore doesn't answer at start-up, the file is left exactly as it is and
+  nothing is saved until the app is opened again.
+- **App blocking reads as little as possible.** No accessibility service (Google Play Protect's
+  enhanced fraud protection blocks installing apps from a link when they declare one). Instead a
+  foreground service runs only while a session that blocks apps is running. It reads the app
+  switches since its previous check, never more than the last 15 minutes (Usage access), keeps
+  only the name of the app in front in memory, and never saves it. It shows the block screen with
+  *Display over other apps*. It can't read screen content.
+- **What other apps can reach.** Only the launcher screen and the receiver for the phone's
+  restart and clock-change messages are open to other apps. The launcher screen only chooses what
+  to show; a reminder's *Start* goes through a screen other apps can't open, so no other app can
+  start a session. `EntryPointTest` checks this list on every build.
 
 ## Building
 
@@ -71,9 +84,13 @@ Requires JDK 17+ and the Android SDK (platform 36).
 
 ```sh
 ./gradlew testDebugUnitTest assembleRelease
-# Render the main screens to app/build/screenshots (uses Robolectric, no phone needed):
-./gradlew testDebugUnitTest -Pscreenshots=true --tests 'app.hourglass.ScreenshotTest'
+# Also render the main screens to app/build/screenshots (no phone needed):
+./gradlew testDebugUnitTest -Pscreenshots=true
 ```
+
+The tests include ones that run the app's Android parts without a phone (Robolectric): what other
+apps can reach, when app blocking starts and stops and how far back it reads, the alarms and
+notification buttons, and taps through the real screens.
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions

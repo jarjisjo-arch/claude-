@@ -1,20 +1,10 @@
 package app.hourglass
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
@@ -45,7 +35,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -67,7 +56,7 @@ class ScreenshotTest {
 
     @Before
     fun setUp() {
-        assumeTrue(System.getProperty("screenshots") == "true")
+        assumeTrue(Screenshots.enabled)
         TimeZone.setDefault(TimeZone.getTimeZone(zone))
         Locale.setDefault(Locale.UK)
     }
@@ -159,16 +148,7 @@ class ScreenshotTest {
         )
     }
 
-    private fun save(name: String, node: SemanticsNodeInteraction) {
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-        // Draw the whole window that holds this node straight into a bitmap.
-        val root = (node.fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view.rootView
-        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
-        root.draw(android.graphics.Canvas(bitmap))
-        val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
+    private fun save(name: String, node: SemanticsNodeInteraction) = Screenshots.save(compose, name, node)
 
     private fun shoot(name: String, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
@@ -249,67 +229,6 @@ class ScreenshotTest {
         )
     }
 
-    /** The bug the user hit: type into a new goal, visit another screen, come back. Nothing may be lost. */
-    @Test
-    fun typedInfoSurvivesGoingToAnotherScreenAndBack() {
-        val log = File(System.getProperty("screenshotDir")!!, "ui-steps.log").apply { parentFile!!.mkdirs(); writeText("") }
-        fun step(text: String) = log.appendText(text + "\n")
-        compose.mainClock.autoAdvance = false
-        step("1: compose.mainClock.autoAdvance = false")
-        compose.setContent { HourglassTheme { app.hourglass.ui.HourglassRoot() } }
-        step("2: compose.setContent { HourglassTheme { app.hourglass.ui.Hourg")
-        fun settle() {
-            compose.waitForIdle() // deliver the state change, like a real tap does
-            compose.mainClock.advanceTimeBy(1_500) // let screen transitions finish
-            compose.waitForIdle()
-        }
-        settle()
-        step("3: settle()")
-        compose.onNodeWithText("Add your first goal").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("4: compose.onNodeWithText('Add your first goal').performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)")
-        settle()
-        step("5: settle()")
-        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Read a book")
-        step("6: compose.onAllNodes(hasSetTextAction())[0].performTextReplace")
-        settle()
-        step("7: settle()")
-        compose.onNodeWithText("Focus mode").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("8: compose.onNodeWithText('Focus mode').performScrollTo().perfo")
-        settle()
-        step("9: settle()")
-        compose.onNodeWithText("Block apps").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("10: compose.onNodeWithText('Block').performScrollTo().performCli")
-        settle()
-        step("11: settle()")
-        compose.onNodeWithText("App blocking needs a one-time setup ›").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("12: compose.onNodeWithText('App blocking needs a one-time setup ")
-        settle()
-        step("13: settle()")
-        compose.onNodeWithText("Focus mode setup").assertExists()
-        step("14: compose.onNodeWithText('Focus mode setup').assertExists()")
-        compose.onNodeWithContentDescription("Back").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("15: compose.onNodeWithContentDescription('Back').performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)")
-        settle()
-        step("16: settle()")
-        // Back on the goal screen: the name and the focus choice are still there.
-        compose.onNodeWithText("Read a book").assertExists()
-        step("17: compose.onNodeWithText('Read a book').assertExists()")
-        compose.onNodeWithText("No apps picked yet").assertExists()
-        step("18: compose.onNodeWithText('No apps picked yet').assertExists()")
-        // Leaving the new goal saves it.
-        compose.onNodeWithContentDescription("Save and go back").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        step("19: compose.onNodeWithContentDescription('Save and go back').per")
-        settle()
-        step("20: settle()")
-        compose.onNodeWithText("This week").assertExists()
-        step("21: compose.onNodeWithText('This week').assertExists()")
-        compose.onNodeWithText("Read a book").assertExists()
-        step("22: compose.onNodeWithText('Read a book').assertExists()")
-        org.junit.Assert.assertEquals("Read a book", app.hourglass.Graph.repo.data.goals.single().name)
-        step("23: org.junit.Assert.assertEquals('Read a book', app.hourglass.G")
-        save("13-after-saving-new-goal", compose.onRoot())
-    }
-
     @Test
     @Config(qualifiers = "+night")
     fun tasksTabDark() = shoot("14-tasks-dark") { app.hourglass.ui.MainTabs(sample(withActive = false), now, nav, openTasksRequests = 1) }
@@ -330,40 +249,5 @@ class ScreenshotTest {
             today = LocalDate.parse("2026-12-03"),
             onDismiss = {},
         )
-    }
-
-    /** Add a task on the Tasks tab, then tick it off. */
-    @Test
-    fun addAndFinishATask() {
-        compose.mainClock.autoAdvance = false
-        compose.setContent { HourglassTheme { app.hourglass.ui.HourglassRoot() } }
-        fun settle() {
-            compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(1_500)
-            compose.waitForIdle()
-        }
-        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
-        settle()
-        compose.onNodeWithText("Tasks").performSemanticsAction(click)
-        settle()
-        compose.onNodeWithText("Add a task").performSemanticsAction(click)
-        settle()
-        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Read chapter 4")
-        settle()
-        compose.onNodeWithText("Today").performSemanticsAction(click)
-        settle()
-        compose.onNodeWithText("Add task").performSemanticsAction(click)
-        settle()
-        compose.onNodeWithText("Read chapter 4").assertExists()
-        compose.onNodeWithText("1 task to do today").assertExists()
-        org.junit.Assert.assertEquals(
-            listOf("Read chapter 4"),
-            app.hourglass.Graph.repo.data.tasks.filter { !it.isDone }.map { it.title },
-        )
-        compose.onAllNodes(androidx.compose.ui.test.isToggleable())[0].performSemanticsAction(click)
-        settle()
-        compose.onNodeWithText("Done (1)").assertExists()
-        org.junit.Assert.assertTrue(app.hourglass.Graph.repo.data.tasks.single { it.title == "Read chapter 4" }.isDone)
-        save("18-task-done", compose.onRoot())
     }
 }

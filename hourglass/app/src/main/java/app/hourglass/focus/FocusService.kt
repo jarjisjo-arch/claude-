@@ -2,7 +2,6 @@ package app.hourglass.focus
 
 import android.annotation.SuppressLint
 import android.app.Service
-import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
@@ -32,9 +31,10 @@ import app.hourglass.ui.MainActivity
 
 /**
  * Runs only while a session that blocks apps is running. Every ~0.7 seconds it checks which app
- * was most recently opened (Usage access: just the last few seconds of app switches, never screen
- * content) and covers a blocked app with [BlockActivity]. The session notification is this
- * service's notification, so there's still only one notification.
+ * was most recently opened (Usage access: the app switches since the last check, never more than
+ * the last 15 minutes and never screen content, see [ForegroundAppTracker]) and covers a blocked
+ * app with [BlockActivity]. The session notification is this service's notification, so there's
+ * still only one notification.
  */
 class FocusService : Service() {
     private lateinit var thread: HandlerThread
@@ -42,7 +42,7 @@ class FocusService : Service() {
     private val main = Handler(Looper.getMainLooper())
 
     @Volatile private var foregroundPkg: String? = null
-    private var lastEventAt = 0L
+    private var tracker: ForegroundAppTracker? = null
     private var lastBlockedPkg: String? = null
     private var lastBlockAt = 0L
     private var overlay: View? = null
@@ -124,18 +124,10 @@ class FocusService : Service() {
 
     /** The app of the most recent "screen opened" event is the one in front. */
     private fun updateForegroundApp() {
-        val usage = getSystemService(UsageStatsManager::class.java) ?: return
-        val now = System.currentTimeMillis()
-        val from = if (lastEventAt == 0L) now - 60 * 60_000L else lastEventAt - 2_000
-        val events = usage.queryEvents(from, now)
-        val event = UsageEvents.Event()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(event)
-            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && event.timeStamp >= lastEventAt) {
-                foregroundPkg = event.packageName
-                lastEventAt = event.timeStamp
-            }
-        }
+        val reader = tracker ?: getSystemService(UsageStatsManager::class.java)?.let(::ForegroundAppTracker) ?: return
+        tracker = reader
+        reader.update(System.currentTimeMillis())
+        foregroundPkg = reader.packageName
     }
 
     private fun block(pkg: String) {

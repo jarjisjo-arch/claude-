@@ -11,8 +11,8 @@ plugins {
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 val releaseKeystore: String? = System.getenv("KEYSTORE_PATH")
 
-// Screenshot tests render the screens without a phone (Robolectric). They're opt-in so normal
-// builds stay small: ./gradlew testDebugUnitTest -Pscreenshots=true --tests '*ScreenshotTest'
+// Tests that need Android (Robolectric) always run. Rendering the screens to PNG files is opt-in:
+// ./gradlew testDebugUnitTest -Pscreenshots=true --tests '*ScreenshotTest'
 val renderScreenshots = project.findProperty("screenshots")?.toString() == "true"
 
 android {
@@ -72,10 +72,6 @@ android {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
     }
-
-    if (renderScreenshots) {
-        sourceSets.getByName("test").java.srcDir("src/screenshotTest/java")
-    }
 }
 
 kotlin {
@@ -97,11 +93,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
-    if (renderScreenshots) {
-        testImplementation("org.robolectric:robolectric:4.16.1")
-        testImplementation("androidx.compose.ui:ui-test-junit4")
-        debugImplementation("androidx.compose.ui:ui-test-manifest")
-    }
+    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    // Debug builds only (the published APK is a release build): an empty screen for UI tests.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 tasks.withType<Test>().configureEach {

@@ -22,6 +22,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A stuck test must not hold the runner for hours.
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: hourglass
@@ -91,6 +93,25 @@ jobs:
             echo "::error::The APK isn't signed with the release key."
             exit 1
           fi
+
+      - name: Check what the APK asks for
+        # The README promises these; a library update could quietly change them.
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          MANIFEST="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump xmltree --file AndroidManifest.xml "$APK")"
+          fail=0
+          # No internet, and nothing Play Protect blocks in apps installed from a link.
+          for bad in INTERNET READ_SMS RECEIVE_SMS BIND_ACCESSIBILITY_SERVICE BIND_NOTIFICATION_LISTENER_SERVICE; do
+            if echo "$MANIFEST" | grep -q "\"android.permission.$bad\""; then
+              echo "::error title=Unexpected permission::The APK's manifest contains android.permission.$bad."
+              fail=1
+            fi
+          done
+          if ! echo "$MANIFEST" | grep -q 'android:allowBackup(0x01010280)=false'; then
+            echo "::error title=Backup::android:allowBackup isn't false in the APK."
+            fail=1
+          fi
+          exit $fail
 
       - name: Publish to the hourglass-latest release
         env:

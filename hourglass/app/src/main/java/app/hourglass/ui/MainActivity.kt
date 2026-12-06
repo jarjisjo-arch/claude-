@@ -22,18 +22,16 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hourglass.Graph
-import app.hourglass.logic.MINUTE
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.msInWeek
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
-import app.hourglass.session.Notifier
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.HourglassTheme
 import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
-    /** Goes up by one each time something outside the app (a reminder's Start) asks for the timer. */
+    /** Goes up by one each time a reminder's Start (via [ReminderStartActivity]) asks for the timer. */
     private var openSessionRequests by mutableIntStateOf(0)
 
     /** Goes up by one each time a task notification is tapped. */
@@ -53,20 +51,16 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    /** "Start" on a reminder: start that goal (with the last session length) and show the timer. */
+    /**
+     * This screen can be opened by any app (it's the launcher screen), so intents only choose what
+     * to show; nothing here starts or changes anything. Starting a session from a reminder goes
+     * through [ReminderStartActivity], which other apps can't open.
+     */
     private fun handleIntent(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN_TASKS) {
-            openTasksRequests++
-            return
+        when (intent?.action) {
+            ACTION_OPEN_TASKS -> openTasksRequests++
+            ACTION_OPEN_SESSION -> if (Graph.repo.data.active != null) openSessionRequests++
         }
-        if (intent?.action != ACTION_START_GOAL) return
-        val goalId = intent.getStringExtra(EXTRA_GOAL) ?: return
-        Notifier.cancelGoalReminder(this, goalId)
-        val data = Graph.repo.data
-        if (data.active == null && data.goal(goalId) != null) {
-            SessionController.start(this, goalId, data.settings.lastPlannedMinutes?.let { it * MINUTE })
-        }
-        if (Graph.repo.data.active != null) openSessionRequests++
     }
 
     override fun onResume() {
@@ -82,9 +76,8 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val ACTION_START_GOAL = "app.hourglass.action.START_GOAL"
+        const val ACTION_OPEN_SESSION = "app.hourglass.action.OPEN_SESSION"
         const val ACTION_OPEN_TASKS = "app.hourglass.action.OPEN_TASKS"
-        const val EXTRA_GOAL = "goal"
     }
 }
 

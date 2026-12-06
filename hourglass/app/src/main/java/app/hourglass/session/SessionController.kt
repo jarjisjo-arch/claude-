@@ -5,6 +5,7 @@ import android.widget.Toast
 import app.hourglass.Graph
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
+import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.Goal
 import app.hourglass.data.GoalDraft
@@ -298,6 +299,19 @@ object SessionController {
     fun updateSettings(ctx: Context, transform: (Settings) -> Settings) {
         val data = repo.update { it.copy(settings = transform(it.settings)) }
         Alarms.scheduleDaily(ctx, data.settings, force = true)
+        resync(ctx, reapplyFocus = false)
+    }
+
+    /** Settings → Turn off app blocking: no goal blocks apps any more, starting right now. */
+    fun turnOffAppBlocking(ctx: Context) {
+        repo.update { d ->
+            d.copy(
+                goals = d.goals.map { g ->
+                    if (g.focus.appMode == AppMode.OFF) g else g.copy(focus = g.focus.copy(appMode = AppMode.OFF))
+                },
+            )
+        }
+        // Stops the blocking service (and its view of which app is open) if a session is running.
         resync(ctx, reapplyFocus = false)
     }
 }

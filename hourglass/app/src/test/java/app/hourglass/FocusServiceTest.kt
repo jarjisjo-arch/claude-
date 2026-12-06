@@ -1,0 +1,118 @@
+package app.hourglass
+
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import app.hourglass.TestData.INSTAGRAM
+import app.hourglass.TestData.app
+import app.hourglass.TestData.blockingSession
+import app.hourglass.TestData.grantAppBlocking
+import app.hourglass.TestData.startedServices
+import app.hourglass.TestData.stoppedServices
+import app.hourglass.data.AppMode
+import app.hourglass.focus.FocusRules
+import app.hourglass.focus.FocusService
+import app.hourglass.focus.ForegroundAppTracker
+import app.hourglass.logic.MINUTE
+import app.hourglass.session.SessionController
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+
+/** App blocking runs only when it should, and reads as little as it can. */
+@RunWith(RobolectricTestRunner::class)
+class FocusServiceTest {
+    private fun focusServiceStarts() = startedServices().map { it.component?.className } == listOf(FocusService::class.java.name)
+
+    @Test
+    fun startsOnlyDuringARunningSessionThatBlocksAppsWithBothSwitchesOn() {
+        FocusService.sync(app)
+        assertTrue("no session: doesn't start", startedServices().isEmpty())
+
+        blockingSession(running = false)
+        grantAppBlocking()
+        FocusService.sync(app)
+        assertTrue("paused session: doesn't start", startedServices().isEmpty())
+
+        blockingSession(running = true)
+        grantAppBlocking(usageAccess = false)
+        FocusService.sync(app)
+        assertTrue("Usage access off: doesn't start", startedServices().isEmpty())
+
+        grantAppBlocking(overlay = false)
+        FocusService.sync(app)
+        assertTrue("Display over other apps off: doesn't start", startedServices().isEmpty())
+
+        grantAppBlocking()
+        FocusService.sync(app)
+        assertTrue(focusServiceStarts())
+    }
+
+    @Test
+    fun stopsWhenTheSessionPausesOrStops() {
+        for (end in listOf<() -> Unit>(
+            { SessionController.pause(app) },
+            { SessionController.stop(app, SessionController.StopReason.IN_APP) },
+        )) {
+            grantAppBlocking()
+            blockingSession()
+            val service = Robolectric.buildService(FocusService::class.java).create()
+            try {
+                end()
+                assertEquals(listOf(FocusService::class.java.name), stoppedServices().map { it.component?.className })
+            } finally {
+                service.destroy()
+            }
+        }
+    }
+
+    @Test
+    fun turningOffAppBlockingInSettingsStopsItAndClearsEveryGoal() {
+        grantAppBlocking()
+        blockingSession()
+        val service = Robolectric.buildService(FocusService::class.java).create()
+        try {
+            SessionController.turnOffAppBlocking(app)
+            assertEquals(listOf(FocusService::class.java.name), stoppedServices().map { it.component?.className })
+        } finally {
+            service.destroy()
+        }
+        assertTrue(Graph.repo.data.goals.all { it.focus.appMode == AppMode.OFF })
+        assertNull("nothing is blocked any more", FocusRules.current(app))
+        assertTrue("the session itself keeps running", Graph.repo.data.active?.isRunning == true)
+        FocusService.sync(app)
+        assertFalse("and blocking doesn't come back", focusServiceStarts())
+    }
+
+    @Test
+    fun readsAtMostTheLast15MinutesOfAppSwitches() {
+        val usage = app.getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        shadowOf(usage).addEvent(INSTAGRAM, now - 20 * MINUTE, UsageEvents.Event.ACTIVITY_RESUMED)
+        val tracker = ForegroundAppTracker(usage)
+
+        tracker.update(now)
+        assertNull("an app opened 20 minutes ago isn't read", tracker.packageName)
+
+        shadowOf(usage).addEvent("com.android.chrome", now - 10 * MINUTE, UsageEvents.Event.ACTIVITY_RESUMED)
+        tracker.update(now)
+        assertEquals("com.android.chrome", tracker.packageName)
+
+        shadowOf(usage).addEvent(INSTAGRAM, now + 1_000, UsageEvents.Event.ACTIVITY_RESUMED)
+        tracker.update(now + 2_000)
+        assertEquals("the next switch is picked up", INSTAGRAM, tracker.packageName)
+    }
+
+    @Test
+    fun eachCheckStartsReadingNoMoreThan15MinutesBack() {
+        val now = 1_000_000_000_000L
+        assertEquals("first check", now - 15 * MINUTE, ForegroundAppTracker.readFrom(now, lastEventAt = 0))
+        assertEquals("since the last switch", now - 5 * MINUTE - 2_000, ForegroundAppTracker.readFrom(now, now - 5 * MINUTE))
+        assertEquals("never further back", now - 15 * MINUTE, ForegroundAppTracker.readFrom(now, now - 3 * 60 * MINUTE))
+    }
+}

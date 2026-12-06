@@ -24,6 +24,7 @@ import app.hourglass.logic.plural
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import app.hourglass.ui.MainActivity
+import app.hourglass.ui.ReminderStartActivity
 import app.hourglass.ui.theme.GoalPalette
 import java.time.ZoneId
 import java.util.Date
@@ -211,11 +212,11 @@ object Notifier {
         val start = PendingIntent.getActivity(
             ctx,
             ("start:${goal.id}").hashCode(),
-            Intent(ctx, MainActivity::class.java)
-                .setAction(MainActivity.ACTION_START_GOAL)
+            // Not exported: only this notification can start a session from outside the app.
+            Intent(ctx, ReminderStartActivity::class.java)
                 .setData(Uri.parse("hourglass://start/${goal.id}"))
-                .putExtra(MainActivity.EXTRA_GOAL, goal.id)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                .putExtra(ReminderStartActivity.EXTRA_GOAL, goal.id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val later = PendingIntent.getBroadcast(

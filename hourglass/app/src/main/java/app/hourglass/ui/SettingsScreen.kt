@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -35,10 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.hourglass.Graph
 import app.hourglass.data.AppData
+import app.hourglass.data.AppMode
 import app.hourglass.focus.PermissionState
+import app.hourglass.focus.Permissions
 import app.hourglass.focus.QuietMode
 import app.hourglass.logic.firstDayOf
 import app.hourglass.session.SessionController
@@ -53,8 +54,8 @@ import java.util.Locale
 fun SettingsScreen(data: AppData, nav: Nav) {
     val context = LocalContext.current
     val settings = data.settings
-    val backedUp by Graph.repo.backedUp.collectAsStateWithLifecycle()
     var pickNudgeTime by rememberSaveable { mutableStateOf(false) }
+    var confirmTurnOff by rememberSaveable { mutableStateOf(false) }
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
     val enableNotifications = rememberNotificationEnabler()
@@ -137,8 +138,12 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                 )
             }
 
+            val goalsBlockingApps = data.goals.count { it.focus.appMode != AppMode.OFF }
             SectionTitle("Focus mode")
-            PermissionRow("App blocking", perms.appBlocking, "Set up") { nav.focusSetup() }
+            // Only when a goal blocks apps: no nudge to give access that nothing uses.
+            if (goalsBlockingApps > 0) {
+                PermissionRow("App blocking", perms.appBlocking, "Set up") { nav.focusSetup() }
+            }
             PermissionRow("Quiet mode (Do Not Disturb access)", perms.quietMode, "Set up") { nav.focusSetup() }
             PermissionRow("Notifications", perms.notifications, "Turn on", enableNotifications)
             OutlinedButton(
@@ -154,32 +159,69 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            SectionTitle("Privacy and backup")
-            SwitchRow(
-                title = "Include in phone backup",
-                subtitle = if (backedUp) {
-                    "On: your goals and notes are part of your phone's Google backup, so they come back when you " +
-                        "set up a new phone."
+            if (goalsBlockingApps > 0 || perms.usageAccess || perms.overlay) {
+                SectionTitle("App blocking")
+                Text(
+                    "Only while a session that blocks apps is running, Hourglass checks which app is open, " +
+                        "looking back 15 minutes at most. It doesn't keep that list or see what's on your screen.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Gap(8.dp)
+                if (goalsBlockingApps > 0) {
+                    OutlinedButton(onClick = { confirmTurnOff = true }) { Text("Turn off app blocking") }
                 } else {
-                    "Off: your goals and notes stay only on this phone. If you uninstall Hourglass or lose the " +
-                        "phone, they're gone."
-                },
-                checked = backedUp,
-                onChange = { on ->
-                    if (!Graph.repo.setBackedUp(on)) {
-                        Toast.makeText(
-                            context,
-                            "Couldn't change this. Your phone may be out of storage.",
-                            Toast.LENGTH_LONG,
-                        ).show()
-                    }
-                },
+                    Text(
+                        "App blocking is off in all your goals. To also take back Hourglass's access, switch " +
+                            "Hourglass off on these two pages:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Gap(4.dp)
+                    AccessRow("Usage access", perms.usageAccess) { Permissions.openUsageAccess(context) }
+                    AccessRow("Display over other apps", perms.overlay) { Permissions.openOverlaySettings(context) }
+                }
+            }
+            if (confirmTurnOff) {
+                val nextSteps = if (perms.usageAccess || perms.overlay) {
+                    " Next, switch Hourglass off on two phone pages to take back its access: Usage access, then " +
+                        "Display over other apps."
+                } else {
+                    ""
+                }
+                AlertDialog(
+                    onDismissRequest = { confirmTurnOff = false },
+                    title = { Text("Turn off app blocking?") },
+                    text = {
+                        Text(
+                            "No goal will block apps any more, starting now.$nextSteps You can set it up again " +
+                                "any time in a goal's focus settings.",
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                confirmTurnOff = false
+                                SessionController.turnOffAppBlocking(context)
+                                when {
+                                    perms.usageAccess -> Permissions.openUsageAccess(context)
+                                    perms.overlay -> Permissions.openOverlaySettings(context)
+                                }
+                            },
+                        ) { Text("Turn off") }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmTurnOff = false }) { Text("Cancel") } },
+                )
+            }
+
+            SectionTitle("Privacy")
+            Text(
+                "Your goals, notes and tasks are stored only on this phone, encrypted with a key that never " +
+                    "leaves it. They aren't in your phone's backup, so if you uninstall Hourglass or lose the " +
+                    "phone, they're gone.",
+                style = MaterialTheme.typography.bodyMedium,
             )
             Gap(8.dp)
             Text(
-                "Hourglass has no internet access, so nothing you enter can leave your phone through the app. " +
-                    "During a session that blocks apps, Hourglass uses Usage access to check which app you just " +
-                    "opened. It can't read what's on your screen.",
+                "Hourglass has no internet access, so nothing you enter can leave your phone through the app.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             HorizontalDivider(Modifier.padding(vertical = 20.dp))
@@ -202,6 +244,19 @@ private fun PermissionRow(title: String, granted: Boolean, actionLabel: String, 
             StatusChip("✓ On", StatusColors.good)
         } else {
             TextButton(onClick = onAction) { Text(actionLabel) }
+        }
+    }
+}
+
+/** A permission Hourglass no longer needs: shows whether it's still on, with a way to switch it off. */
+@Composable
+private fun AccessRow(title: String, granted: Boolean, onOpen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (granted) {
+            TextButton(onClick = onOpen) { Text("Switch off") }
+        } else {
+            StatusChip("✓ Off", StatusColors.good)
         }
     }
 }

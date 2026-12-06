@@ -62,8 +62,9 @@ fun FocusSetupScreen(nav: Nav) {
             SetupCard(title = "1. App blocking", done = perms.appBlocking) {
                 Text(
                     "Two switches let Hourglass notice when you open a blocked app and show the \"you're focusing\" " +
-                        "screen over it. It only checks which app is open, never what's on your screen, and the app " +
-                        "has no internet access.",
+                        "screen over it. Only during a session that blocks apps, it checks which app is open, looking " +
+                        "back 15 minutes at most. It never sees what's on your screen, doesn't keep that list, and has " +
+                        "no internet access. Settings → Turn off app blocking switches it all off again.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (!perms.appBlocking) {

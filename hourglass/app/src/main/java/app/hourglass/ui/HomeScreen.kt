@@ -128,7 +128,7 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
                         "Try again",
                         onAction = {
                             if (!Graph.repo.retrySave()) {
-                                Toast.makeText(context, "Still couldn't save. Free up some storage and try again.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, "Still couldn't save. $problem", Toast.LENGTH_LONG).show()
                             }
                         },
                     )
