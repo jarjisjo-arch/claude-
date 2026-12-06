@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import app.hourglass.data.AppData
+import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.groupTasks
 import app.hourglass.logic.toDate
 import java.time.ZoneId
@@ -37,7 +38,8 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0) {
     // Each tab keeps its scroll position and anything open in it while you look at the other.
     val tabs = rememberSaveableStateHolder()
     val today = toDate(now, ZoneId.systemDefault())
-    val dueNow = remember(data.tasks, today) { groupTasks(data.tasks, today).dueNowCount }
+    val firstDay = firstDayOf(data.settings)
+    val dueNow = remember(data.tasks, today, firstDay) { groupTasks(data.tasks, today, firstDay).dueNowCount }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,

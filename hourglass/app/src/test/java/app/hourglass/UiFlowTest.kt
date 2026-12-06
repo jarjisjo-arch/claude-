@@ -4,6 +4,7 @@ import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,9 +17,13 @@ import app.hourglass.TestData.goal
 import app.hourglass.TestData.grantAppBlocking
 import app.hourglass.TestData.startedActivities
 import app.hourglass.data.AppMode
+import app.hourglass.data.RepeatEvery
+import app.hourglass.data.TaskRepeat
+import app.hourglass.logic.toDate
 import app.hourglass.ui.HourglassRoot
 import app.hourglass.ui.theme.HourglassTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -27,6 +32,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /** Taps through the real app the way a person would. */
 @RunWith(RobolectricTestRunner::class)
@@ -105,6 +113,69 @@ class UiFlowTest {
         compose.onNodeWithText("Done (1)").assertExists()
         assertTrue(Graph.repo.data.tasks.single { it.title == "Read chapter 4" }.isDone)
         Screenshots.save(compose, "18-task-done", compose.onRoot())
+    }
+
+    /** A task for any day this week; then made to come back every week, and ticked off. */
+    @Test
+    fun addATaskForThisWeekThatRepeats() {
+        startTheWeekToday()
+        open()
+        tap("Tasks")
+        tap("Add a task")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Clean the bathroom")
+        settle()
+        tap("This week")
+        tap("Add task")
+
+        compose.onNodeWithText("This week").assertExists()
+        compose.onNodeWithText("Nothing due today · 1 task this week").assertExists()
+        compose.onNodeWithText("Any day this week").assertExists()
+        val task = Graph.repo.data.tasks.single()
+        assertTrue(task.wholeWeek)
+        assertNull(task.repeat)
+
+        // Make it come back every week.
+        tap("Clean the bathroom")
+        tap("Every week")
+        compose.onNodeWithText("Every week, any day. Ticking it off moves it to next week.").assertExists()
+        // The sheet is a window of its own, on top.
+        Screenshots.save(compose, "20-task-sheet-this-week", compose.onAllNodes(isRoot()).let { it[it.fetchSemanticsNodes().size - 1] })
+        tap("Save")
+        assertEquals(TaskRepeat(RepeatEvery.WEEK), Graph.repo.data.tasks.single().repeat)
+        compose.onNodeWithText("Every week", substring = true).assertExists()
+
+        // Done for this week: it comes back next week.
+        compose.onAllNodes(isToggleable())[0].performSemanticsAction(SemanticsActions.OnClick)
+        settle()
+        compose.onNodeWithText("Later").assertExists()
+        compose.onNodeWithText("Next week", substring = true).assertExists()
+        compose.onNodeWithText("Done (1)").assertExists()
+        Screenshots.save(compose, "21-repeating-task-next-week", compose.onRoot())
+    }
+
+    /** "Pick days": the date's weekday starts chosen, and more days can be added. */
+    @Test
+    fun pickDaysForARepeatingTask() {
+        val today = toDate(System.currentTimeMillis(), ZoneId.systemDefault())
+        val tomorrow = today.plusDays(1).dayOfWeek
+        open()
+        tap("Tasks")
+        tap("Add a task")
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Gym")
+        settle()
+        tap("Today")
+        tap("Pick days")
+        tapIcon(tomorrow.getDisplayName(TextStyle.FULL, Locale.getDefault()) + ", off")
+        tap("Add task")
+        val task = Graph.repo.data.tasks.single()
+        assertEquals(today.toEpochDay(), task.dueEpochDay)
+        assertEquals(listOf(today.dayOfWeek.value, tomorrow.value).sorted(), task.repeat!!.days)
+    }
+
+    /** Puts the first day of the week on today, so "this week" has days left whatever day the test runs. */
+    private fun startTheWeekToday() {
+        val today = toDate(System.currentTimeMillis(), ZoneId.systemDefault())
+        Graph.repo.update { it.copy(settings = it.settings.copy(weekStart = today.dayOfWeek.value)) }
     }
 
     /** Settings → Turn off app blocking, then the phone's pages to take Hourglass's access back. */

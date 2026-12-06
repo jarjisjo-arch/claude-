@@ -150,17 +150,41 @@ data class AppData(
     fun task(id: String?): TaskItem? = tasks.firstOrNull { it.id == id }
 }
 
-/** A to-do on the Tasks tab. A date and a time are both optional; a time also means a reminder. */
+@Serializable
+enum class RepeatEvery { DAY, WEEK, MONTH }
+
+/** How a task comes back after it's ticked off. */
+@Serializable
+data class TaskRepeat(
+    val every: RepeatEvery,
+    /**
+     * [RepeatEvery.WEEK] only: ISO days of the week (1 = Monday ... 7 = Sunday). Empty means the
+     * weekday of the task's date, or any day of the week for a [TaskItem.wholeWeek] task.
+     */
+    val days: List<Int> = emptyList(),
+    /** [RepeatEvery.MONTH] only: the day of the month (1-31); a shorter month uses its last day. 0 = the task date's day. */
+    val monthDay: Int = 0,
+)
+
+/**
+ * A to-do on the Tasks tab. A date and a time are both optional; a time also means a reminder.
+ * A [wholeWeek] task is due any day of a week, and [dueEpochDay] is that week's last day.
+ */
 @Serializable
 data class TaskItem(
     val id: String,
     val title: String,
     val dueEpochDay: Long? = null,
-    /** Minutes after midnight; only used together with [dueEpochDay]. */
+    /** Minutes after midnight; only used together with [dueEpochDay], never for a [wholeWeek] task. */
     val dueMinute: Int? = null,
     val goalId: String? = null,
     val createdAt: Long,
     val doneAt: Long? = null,
+    val wholeWeek: Boolean = false,
+    /** Set on a task that comes back: ticking it off keeps a done copy and moves it to its next date. */
+    val repeat: TaskRepeat? = null,
+    /** On a done copy of a repeating task: the id of the task it was ticked off from. */
+    val repeatOf: String? = null,
 ) {
     val isDone: Boolean get() = doneAt != null
 }
@@ -172,6 +196,8 @@ data class TaskDraft(
     val dueEpochDay: Long? = null,
     val dueMinute: Int? = null,
     val goalId: String? = null,
+    val wholeWeek: Boolean = false,
+    val repeat: TaskRepeat? = null,
 ) {
     val isValid: Boolean get() = title.isNotBlank()
 }

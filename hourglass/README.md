@@ -30,9 +30,18 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 ### Tasks tab
 
 A to-do list next to the goals (bottom bar: Goals / Tasks). Each task can have a date (Today,
-Tomorrow, any date or none), a reminder time (notification with **Done** and **Later**), and a
-goal; a task linked to a goal has a ▶ button that starts that goal's timer. Tasks are grouped
-into Overdue, Today, Upcoming, Someday and Done, and the tab's badge counts what's due today.
+Tomorrow, **This week** = any day of the current week, any date, or none), a reminder time on a
+dated task (notification with **Done** and **Later**), and a goal; a task linked to a goal has a ▶
+button that starts that goal's timer. Tasks are grouped into Overdue, Today, This week, Later,
+Someday and Done, and the tab's badge counts what's due today. An any-day task joins Today on the
+week's last day. Weeks start on the day chosen in Settings.
+
+**Repeat**: every day, picked days of the week, every week (on the task's weekday, or any day for a
+This week task) or every month (on the same day; the 31st falls back to a shorter month's last
+day). Ticking off a repeating task puts a done copy in Done and moves the task to its next date;
+if it was late, the missed days are skipped. Its reminder moves with it. Unticking the done copy
+brings that day back as a one-off. The 30 most recent done copies of each task are kept.
+
 Closing the add/edit sheet keeps what you typed.
 
 ### Focus mode (per goal, optional)
@@ -92,7 +101,9 @@ The tests include ones that run the app's Android parts without a phone (Robolec
 apps can reach, when app blocking starts and stops and how far back it reads, the alarms and
 notification buttons, and taps through the real screens. The encryption tests cover how the data
 key is made, locked, stored, unlocked and replaced, with a software key standing in for the
-Android Keystore (which only exists on a real phone).
+Android Keystore (which only exists on a real phone). The task tests cover the sections, every
+repeat pattern's next date (missed days, ticking off early, short months, a changed first day of
+the week), and ticking off repeating tasks from the list and from the reminder's buttons.
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions

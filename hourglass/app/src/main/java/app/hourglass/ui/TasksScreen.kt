@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -21,7 +22,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -57,24 +60,43 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
 import app.hourglass.data.TaskDraft
 import app.hourglass.data.TaskItem
 import app.hourglass.focus.PermissionState
+import app.hourglass.logic.RepeatChoice
+import app.hourglass.logic.deadline
+import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.groupTasks
+import app.hourglass.logic.noDate
+import app.hourglass.logic.onDay
 import app.hourglass.logic.plural
+import app.hourglass.logic.repeatChoice
+import app.hourglass.logic.repeatSentence
+import app.hourglass.logic.repeating
+import app.hourglass.logic.shortText
+import app.hourglass.logic.thisWeek
 import app.hourglass.logic.toDate
+import app.hourglass.logic.weekStartOf
+import app.hourglass.logic.weeksFromNow
+import app.hourglass.logic.withRepeatDays
 import app.hourglass.session.SessionController
 import app.hourglass.session.TaskActions
 import app.hourglass.ui.theme.GoalPalette
 import app.hourglass.ui.theme.OnGoalColor
 import app.hourglass.ui.theme.StatusColors
 import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -98,13 +120,14 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val today = toDate(now, zone)
-    val groups = remember(data.tasks, today) { groupTasks(data.tasks, today) }
+    val firstDay = firstDayOf(data.settings)
+    val groups = remember(data.tasks, today, firstDay) { groupTasks(data.tasks, today, firstDay) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) } // a task id, or NEW_TASK
     var showDone by rememberSaveable { mutableStateOf(false) }
     var startGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
-    val anyOpen = groups.overdue.size + groups.today.size + groups.upcoming.size + groups.someday.size > 0
+    val anyOpen = listOf(groups.overdue, groups.today, groups.thisWeek, groups.later, groups.someday).any { it.isNotEmpty() }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
@@ -114,10 +137,7 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
             Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
                 Text("Tasks", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    when (groups.dueNowCount) {
-                        0 -> if (anyOpen) "Nothing due today" else "All clear"
-                        else -> "${plural(groups.dueNowCount, "task")} to do today"
-                    },
+                    headerText(groups.dueNowCount, groups.thisWeek.size, anyOpen),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -142,7 +162,8 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
         val sections = listOf(
             Triple("Overdue", groups.overdue, true),
             Triple("Today", groups.today, false),
-            Triple("Upcoming", groups.upcoming, false),
+            Triple("This week", groups.thisWeek, false),
+            Triple("Later", groups.later, false),
             Triple("Someday", groups.someday, false),
         )
         sections.forEach { (title, tasks, late) ->
@@ -152,7 +173,7 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
                     TaskRow(
                         task = task,
                         goal = data.goal(task.goalId),
-                        meta = taskMeta(task, data.goal(task.goalId), today, showDate = title != "Today"),
+                        meta = taskMeta(task, data.goal(task.goalId), today, firstDay, showDate = title != "Today"),
                         late = late,
                         canStart = data.active == null,
                         onToggle = { TaskActions.setDone(context, task.id, done = true) },
@@ -231,35 +252,85 @@ private fun SectionLabel(text: String, color: Color) {
     Text(text, style = MaterialTheme.typography.titleSmall, color = color, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp, start = 4.dp))
 }
 
-/** "Tomorrow · 6:00 PM · 📖 Read a book" */
+private fun headerText(dueNow: Int, thisWeek: Int, anyOpen: Boolean): String = buildString {
+    append(
+        when (dueNow) {
+            0 -> if (anyOpen) "Nothing due today" else "All clear"
+            else -> "${plural(dueNow, "task")} to do today"
+        },
+    )
+    if (thisWeek > 0) append(if (dueNow > 0) " · $thisWeek more this week" else " · ${plural(thisWeek, "task")} this week")
+}
+
+/** "Any day this week", "Next week", "Week of 4 Jan": the week a whole-week task is for. */
+private fun weekLabel(weeksFromNow: Long, deadline: LocalDate, today: LocalDate, firstDay: DayOfWeek): String = when (weeksFromNow) {
+    0L -> if (deadline == today) "Last day of the week" else "Any day this week"
+    1L -> "Next week"
+    -1L -> "Last week"
+    else -> "Week of ${formatDayMonth(weekStartOf(deadline, firstDay))}"
+}
+
+private const val REPEAT_ICON = "repeat"
+
+/** "Tomorrow · 6:00 PM · ↻ Every day · 📖 Read a book", with a repeat icon in place of the arrow. */
 @Composable
-private fun taskMeta(task: TaskItem, goal: Goal?, today: LocalDate, showDate: Boolean): String? {
+private fun taskMeta(task: TaskItem, goal: Goal?, today: LocalDate, firstDay: DayOfWeek, showDate: Boolean): AnnotatedString? {
     val context = LocalContext.current
     val parts = buildList {
-        task.dueEpochDay?.let { day ->
-            val date = LocalDate.ofEpochDay(day)
+        val deadline = task.deadline(firstDay)
+        val weeks = task.weeksFromNow(today, firstDay)
+        if (deadline != null && weeks != null) {
+            add(weekLabel(weeks, deadline, today, firstDay))
+        } else if (deadline != null) {
             if (showDate) {
                 add(
-                    when (date) {
+                    when (deadline) {
                         today -> "Today"
                         today.plusDays(1) -> "Tomorrow"
                         today.minusDays(1) -> "Yesterday"
-                        else -> formatWeekdayDate(date)
+                        else -> formatWeekdayDate(deadline)
                     },
                 )
             }
             task.dueMinute?.let { add(minuteOfDayText(context, it)) }
         }
-        goal?.let { add(it.displayName()) }
     }
-    return parts.joinToString(" · ").ifEmpty { null }
+    val repeat = task.repeat?.shortText(firstDay)
+    val goalName = goal?.displayName()
+    if (parts.isEmpty() && repeat == null && goalName == null) return null
+    return buildAnnotatedString {
+        var first = true
+        fun separator() {
+            if (!first) append(" · ")
+            first = false
+        }
+        parts.forEach {
+            separator()
+            append(it)
+        }
+        repeat?.let {
+            separator()
+            appendInlineContent(REPEAT_ICON, "Repeats")
+            append(" $it")
+        }
+        goalName?.let {
+            separator()
+            append(it)
+        }
+    }
 }
+
+private fun repeatIcon(color: Color) = mapOf(
+    REPEAT_ICON to InlineTextContent(Placeholder(14.sp, 14.sp, PlaceholderVerticalAlign.TextCenter)) {
+        Icon(HgIcons.Repeat, null, Modifier.fillMaxSize(), tint = color)
+    },
+)
 
 @Composable
 private fun TaskRow(
     task: TaskItem,
     goal: Goal?,
-    meta: String?,
+    meta: AnnotatedString?,
     late: Boolean,
     canStart: Boolean,
     onToggle: () -> Unit,
@@ -303,7 +374,8 @@ private fun TaskRow(
                     maxLines = 3,
                 )
                 if (meta != null) {
-                    Text(meta, style = MaterialTheme.typography.bodySmall, color = if (late) StatusColors.warn else muted)
+                    val metaColor = if (late) StatusColors.warn else muted
+                    Text(meta, style = MaterialTheme.typography.bodySmall, color = metaColor, inlineContent = repeatIcon(metaColor))
                 }
             }
             if (goal != null && !task.isDone) {
@@ -331,7 +403,16 @@ private fun EmptyTasks() {
     }
 }
 
-private fun TaskItem.toDraft() = TaskDraft(title = title, dueEpochDay = dueEpochDay, dueMinute = dueMinute, goalId = goalId)
+private fun repeatChoiceLabel(choice: RepeatChoice): String = when (choice) {
+    RepeatChoice.NEVER -> "Never"
+    RepeatChoice.DAY -> "Every day"
+    RepeatChoice.DAYS -> "Pick days"
+    RepeatChoice.WEEK -> "Every week"
+    RepeatChoice.MONTH -> "Every month"
+}
+
+private fun TaskItem.toDraft() =
+    TaskDraft(title = title, dueEpochDay = dueEpochDay, dueMinute = dueMinute, goalId = goalId, wholeWeek = wholeWeek, repeat = repeat)
 
 /**
  * Add or edit a task. Closing the sheet any way you like keeps what you typed: a task with a
@@ -348,6 +429,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
     val titleFocus = remember { FocusRequester() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val todayDay = today.toEpochDay()
+    val firstDay = firstDayOf(data.settings)
 
     fun save() {
         if (existing == null) TaskActions.add(context, draft) else TaskActions.update(context, existing.id, draft)
@@ -382,26 +464,34 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
             Gap(6.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val due = draft.dueEpochDay
-                FilterChip(selected = due == todayDay, onClick = { draft = draft.copy(dueEpochDay = todayDay) }, label = { Text("Today") })
+                val weeks = draft.weeksFromNow(today, firstDay) // only for "any day of a week"
+                val onADay = due != null && !draft.wholeWeek
+                FilterChip(selected = onADay && due == todayDay, onClick = { draft = draft.onDay(today) }, label = { Text("Today") })
                 FilterChip(
-                    selected = due == todayDay + 1,
-                    onClick = { draft = draft.copy(dueEpochDay = todayDay + 1) },
+                    selected = onADay && due == todayDay + 1,
+                    onClick = { draft = draft.onDay(today.plusDays(1)) },
                     label = { Text("Tomorrow") },
                 )
-                val otherDay = due != null && due != todayDay && due != todayDay + 1
+                FilterChip(selected = weeks == 0L, onClick = { draft = draft.thisWeek(today, firstDay) }, label = { Text("This week") })
+                val otherWeek = weeks != null && weeks != 0L
+                val otherDay = onADay && due != todayDay && due != todayDay + 1
                 FilterChip(
-                    selected = otherDay,
+                    selected = otherDay || otherWeek,
                     onClick = { pickDate = true },
-                    label = { Text(if (otherDay) formatWeekdayDate(LocalDate.ofEpochDay(due!!)) else "Pick a date") },
+                    label = {
+                        Text(
+                            when {
+                                otherWeek -> weekLabel(weeks!!, draft.deadline(firstDay)!!, today, firstDay)
+                                otherDay -> formatWeekdayDate(LocalDate.ofEpochDay(due!!))
+                                else -> "Pick a date"
+                            },
+                        )
+                    },
                     leadingIcon = { Icon(HgIcons.Event, null, Modifier.size(18.dp)) },
                 )
-                FilterChip(
-                    selected = due == null,
-                    onClick = { draft = draft.copy(dueEpochDay = null, dueMinute = null) },
-                    label = { Text("No date") },
-                )
+                FilterChip(selected = due == null, onClick = { draft = draft.noDate() }, label = { Text("No date") })
             }
-            if (draft.dueEpochDay != null) {
+            if (draft.dueEpochDay != null && !draft.wholeWeek) {
                 Gap(4.dp)
                 val minute = draft.dueMinute
                 if (minute == null) {
@@ -423,6 +513,32 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                         },
                     )
                 }
+            }
+
+            Gap(20.dp)
+            Text("Repeat", style = MaterialTheme.typography.titleSmall)
+            Gap(6.dp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RepeatChoice.entries.forEach { choice ->
+                    FilterChip(
+                        selected = draft.repeatChoice == choice,
+                        onClick = { draft = draft.repeating(choice, today, firstDay) },
+                        label = { Text(repeatChoiceLabel(choice)) },
+                    )
+                }
+            }
+            val rule = draft.repeat
+            if (draft.repeatChoice == RepeatChoice.DAYS && rule != null) {
+                Gap(8.dp)
+                DaysPicker(rule.days, firstDay) { days -> draft = draft.withRepeatDays(days, today) }
+            }
+            draft.repeatSentence(firstDay)?.let { sentence ->
+                Gap(8.dp)
+                Text(
+                    "$sentence. Ticking it off moves it to " + if (draft.wholeWeek) "next week." else "the next date.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             if (data.goals.isNotEmpty()) {
@@ -482,7 +598,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
             confirmButton = {
                 TextButton(onClick = {
                     state.selectedDateMillis?.let {
-                        draft = draft.copy(dueEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay())
+                        draft = draft.onDay(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
                     }
                     pickDate = false
                 }) { Text("OK") }

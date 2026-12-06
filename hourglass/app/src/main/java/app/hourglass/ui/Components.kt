@@ -3,10 +3,12 @@ package app.hourglass.ui
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -47,8 +51,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
 
@@ -361,6 +367,34 @@ fun SoftCard(
     } else {
         Surface(modifier = modifier.fillMaxWidth(), shape = shape, color = color) {
             Column(Modifier.padding(20.dp), content = content)
+        }
+    }
+}
+
+/** Seven round day buttons, in the order the week starts. */
+@Composable
+fun DaysPicker(days: List<Int>, firstDay: DayOfWeek, onChange: (List<Int>) -> Unit) {
+    val locale = Locale.getDefault()
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        (0L until 7L).map { firstDay.plus(it) }.forEach { day ->
+            val on = day.value in days
+            Surface(
+                onClick = { onChange(if (on) days - day.value else (days + day.value).sorted()) },
+                shape = CircleShape,
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
+                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) + if (on) ", on" else ", off" },
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        day.getDisplayName(TextStyle.NARROW, locale),
+                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
         }
     }
 }

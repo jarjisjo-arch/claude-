@@ -11,10 +11,12 @@ import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.Goal
 import app.hourglass.data.People
+import app.hourglass.data.RepeatEvery
 import app.hourglass.data.Segment
 import app.hourglass.data.Session
 import app.hourglass.data.Settings
 import app.hourglass.data.TargetChange
+import app.hourglass.data.TaskRepeat
 import app.hourglass.focus.BlockScreen
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.HOUR
@@ -27,6 +29,7 @@ import app.hourglass.ui.SessionScreen
 import app.hourglass.ui.SettingsScreen
 import app.hourglass.ui.StartSessionSheet
 import app.hourglass.ui.theme.HourglassTheme
+import kotlin.random.Random
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -40,7 +43,6 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.random.Random
 
 /** Renders the main screens to PNG files in app/build/screenshots. Run with -Pscreenshots=true. */
 @RunWith(RobolectricTestRunner::class)
@@ -134,15 +136,28 @@ class ScreenshotTest {
     }
 
     private fun sampleTasks(): List<app.hourglass.data.TaskItem> {
-        val today = LocalDate.parse("2026-12-03").toEpochDay()
-        fun t(id: String, title: String, due: Long? = null, minute: Int? = null, goal: String? = null, done: Long? = null) =
-            app.hourglass.data.TaskItem(id = id, title = title, dueEpochDay = due, dueMinute = minute, goalId = goal, createdAt = at("2026-12-01T09:00"), doneAt = done)
+        val today = LocalDate.parse("2026-12-03").toEpochDay() // a Thursday; the week runs Monday to Sunday
+        fun t(
+            id: String,
+            title: String,
+            due: Long? = null,
+            minute: Int? = null,
+            goal: String? = null,
+            done: Long? = null,
+            wholeWeek: Boolean = false,
+            repeat: TaskRepeat? = null,
+        ) = app.hourglass.data.TaskItem(
+            id = id, title = title, dueEpochDay = due, dueMinute = minute, goalId = goal,
+            createdAt = at("2026-12-01T09:00"), doneAt = done, wholeWeek = wholeWeek, repeat = repeat,
+        )
         return listOf(
             t("t1", "Return the library book", due = today - 1),
-            t("t2", "Read chapter 4", due = today, minute = 20 * 60, goal = "coding"),
-            t("t3", "Practice the F to C chord change", due = today, goal = "guitar"),
+            t("t2", "Read chapter 4", due = today, minute = 20 * 60, goal = "coding", repeat = TaskRepeat(RepeatEvery.WEEK, days = listOf(1, 4))),
+            t("t3", "Practice the F to C chord change", due = today, goal = "guitar", repeat = TaskRepeat(RepeatEvery.DAY)),
             t("t4", "Review irregular verbs", due = today + 1, minute = 18 * 60 + 30, goal = "spanish"),
+            t("t8", "Clean the bathroom", due = today + 3, wholeWeek = true, repeat = TaskRepeat(RepeatEvery.WEEK)),
             t("t5", "Buy a notebook for Spanish", due = today + 4),
+            t("t9", "Pay the rent", due = LocalDate.parse("2027-01-01").toEpochDay(), repeat = TaskRepeat(RepeatEvery.MONTH, monthDay = 1)),
             t("t6", "Find a book club"),
             t("t7", "Watch the grammar video", due = today, goal = "spanish", done = at("2026-12-03T08:00")),
         )

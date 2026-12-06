@@ -69,7 +69,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -399,34 +398,6 @@ private fun focusSummary(focus: FocusConfig): String {
         if (focus.quiet) add("Quiet mode")
     }
     return if (parts.isEmpty()) "Off · block distracting apps and silence calls" else parts.joinToString(" · ")
-}
-
-/** Seven round day buttons, in the order the week starts. */
-@Composable
-private fun DaysPicker(days: List<Int>, firstDay: DayOfWeek, onChange: (List<Int>) -> Unit) {
-    val locale = Locale.getDefault()
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        (0L until 7L).map { firstDay.plus(it) }.forEach { day ->
-            val on = day.value in days
-            Surface(
-                onClick = { onChange(if (on) days - day.value else (days + day.value).sorted()) },
-                shape = CircleShape,
-                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) + if (on) ", on" else ", off" },
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        day.getDisplayName(TextStyle.NARROW, locale),
-                        color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
-        }
-    }
 }
 
 private fun daysText(days: List<Int>, firstDay: DayOfWeek): String {
