@@ -90,7 +90,9 @@ Requires JDK 17+ and the Android SDK (platform 36).
 
 The tests include ones that run the app's Android parts without a phone (Robolectric): what other
 apps can reach, when app blocking starts and stops and how far back it reads, the alarms and
-notification buttons, and taps through the real screens.
+notification buttons, and taps through the real screens. The encryption tests cover how the data
+key is made, locked, stored, unlocked and replaced, with a software key standing in for the
+Android Keystore (which only exists on a real phone).
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions

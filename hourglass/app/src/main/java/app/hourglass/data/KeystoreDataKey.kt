@@ -25,7 +25,11 @@ class KeyUnavailableException(cause: Throwable) : Exception("Couldn't unlock the
  * out of the phone, so neither can the data key. Unlocking happens once, when the data is first
  * read or written; after that, encrypting each save is fast.
  */
-class KeystoreDataKey(private val wrappedKeyFile: File) {
+class KeystoreDataKey(
+    private val wrappedKeyFile: File,
+    /** The key that locks the data key: on a phone, one kept in the Android Keystore. Tests pass their own. */
+    private val lockKey: () -> SecretKey = { androidKeystoreKey() },
+) {
     @Volatile private var dataKey: SecretKey? = null
 
     /** The data key. Throws [KeyUnavailableException] if the Keystore can't be used right now. */
@@ -47,22 +51,8 @@ class KeystoreDataKey(private val wrappedKeyFile: File) {
         throw KeyUnavailableException(failure!!)
     }
 
-    private fun keystoreKey(): SecretKey {
-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
-        (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
-        generator.init(
-            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256)
-                .build(),
-        )
-        return generator.generateKey()
-    }
-
     private fun loadOrCreate(): SecretKey {
-        val lock = keystoreKey()
+        val lock = lockKey()
         if (wrappedKeyFile.exists()) {
             val stored = wrappedKeyFile.readBytes()
             val ivLength = stored.firstOrNull()?.toInt() ?: 0
@@ -104,6 +94,21 @@ class KeystoreDataKey(private val wrappedKeyFile: File) {
     }
 
     private companion object {
+        /** Gets, or creates the first time, the lock key. It can be used on this phone but never copied out. */
+        fun androidKeystoreKey(): SecretKey {
+            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+            (keyStore.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+            generator.init(
+                KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+            return generator.generateKey()
+        }
+
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "hourglass.data-key-lock"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
