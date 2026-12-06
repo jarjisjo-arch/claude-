@@ -11,6 +11,8 @@ class FocusRules(
     private val essentials: Set<String>,
     val goalName: String,
     val plannedEndAt: Long?,
+    /** The session is locked: nothing opens again before [plannedEndAt]. */
+    val locked: Boolean = false,
 ) {
     fun blocks(pkg: String): Boolean {
         if (pkg in essentials) return false
@@ -27,10 +29,18 @@ class FocusRules(
             val active = data.active ?: return null
             if (!active.isRunning) return null // a paused session is a break: nothing is blocked
             val goal = data.goal(active.goalId) ?: return null
-            val focus = goal.focus
+            // A locked session keeps the settings it started with, whatever is changed meanwhile.
+            val focus = active.focus(goal)
             if (!focus.blocksApps) return null
             val apps = if (focus.appMode == AppMode.BLOCK) focus.blockedApps else focus.allowedApps
-            return FocusRules(focus.appMode, apps.toSet(), AppCatalog.essentials(ctx), goal.name, active.plannedEndAt())
+            return FocusRules(
+                focus.appMode,
+                apps.toSet(),
+                AppCatalog.essentials(ctx),
+                goal.name,
+                active.plannedEndAt(),
+                locked = active.lock != null,
+            )
         }
     }
 }

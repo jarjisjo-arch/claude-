@@ -65,7 +65,7 @@ class ScreenshotTest {
 
     private fun at(dateTime: String) = LocalDateTime.parse(dateTime).atZone(zone).toInstant().toEpochMilli()
 
-    private fun sample(withActive: Boolean = true): AppData {
+    private fun sample(withActive: Boolean = true, locked: Boolean = false): AppData {
         val spanish = Goal(
             id = "spanish",
             name = "Spanish",
@@ -126,6 +126,7 @@ class ScreenshotTest {
                     startedAt = now - 25 * MINUTE,
                     runningSince = now - 25 * MINUTE,
                     plannedMs = HOUR,
+                    lock = if (locked) app.hourglass.data.SessionLock(spanish.focus) else null,
                 )
             } else {
                 null
@@ -208,7 +209,7 @@ class ScreenshotTest {
             perms = PermissionState(usageAccess = true, overlay = true, quietMode = true, notifications = true),
             onDismiss = {},
             onSetup = {},
-            onStart = {},
+            onStart = { _, _ -> },
         )
     }
 
@@ -229,7 +230,7 @@ class ScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
-    fun settings() = shoot("11-settings-dark") { SettingsScreen(sample(), nav) }
+    fun settings() = shoot("11-settings-dark") { SettingsScreen(sample(), now, nav) }
 
     @Test
     @Config(qualifiers = "+night")
@@ -238,6 +239,7 @@ class ScreenshotTest {
             appName = "Instagram",
             goalName = "Spanish",
             timeLeftMs = 34 * MINUTE + 12_000,
+            locked = false,
             stillBlocked = true,
             onHome = {},
             onOpenHourglass = {},
@@ -265,4 +267,48 @@ class ScreenshotTest {
             onDismiss = {},
         )
     }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun startSheetWithLock() = shootTopWindow("22-start-sheet-lock-dark") {
+        val data = sample(withActive = false)
+        val spanish = data.goals[0].let { it.copy(focus = it.focus.copy(lockSessions = true)) }
+        StartSessionSheet(
+            goal = spanish,
+            data = data.copy(settings = data.settings.copy(lastPlannedMinutes = 5)),
+            now = now,
+            perms = PermissionState(usageAccess = true, overlay = true, quietMode = true, notifications = true),
+            onDismiss = {},
+            onSetup = {},
+            onStart = { _, _ -> },
+        )
+    }
+
+    @Test
+    fun lockedSession() = shoot("23-session-locked") { SessionScreen(sample(locked = true), now, nav) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun lockedSessionDark() = shoot("24-session-locked-dark") { SessionScreen(sample(locked = true), now, nav) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun homeLockedDark() = shoot("25-home-locked-dark") { HomeScreen(sample(locked = true), now, nav) }
+
+    @Test
+    fun blockScreenLocked() = shoot("26-block-locked") {
+        BlockScreen(
+            appName = "Facebook",
+            goalName = "Read a book",
+            timeLeftMs = 3 * MINUTE + 12_000,
+            locked = true,
+            stillBlocked = true,
+            onHome = {},
+            onOpenHourglass = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun settingsLocked() = shoot("27-settings-locked-dark") { SettingsScreen(sample(locked = true), now, nav) }
 }

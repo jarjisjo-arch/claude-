@@ -12,6 +12,7 @@ import app.hourglass.data.GoalDraft
 import app.hourglass.data.Repository
 import app.hourglass.data.Segment
 import app.hourglass.data.Session
+import app.hourglass.data.SessionLock
 import app.hourglass.data.Settings
 import app.hourglass.data.TargetChange
 import app.hourglass.focus.FocusService
@@ -37,10 +38,18 @@ object SessionController {
 
     enum class StopReason { IN_APP, NOTIFICATION, COMPLETED }
 
-    fun start(ctx: Context, goalId: String, plannedMs: Long?) {
-        val now = System.currentTimeMillis()
+    /**
+     * Starts a session. A [locked] one (it needs a [plannedMs]) can't be paused or stopped until its
+     * time is up, and keeps the goal's focus settings as they are now. For a goal with focus mode,
+     * the lock choice is remembered for next time.
+     */
+    fun start(ctx: Context, goalId: String, plannedMs: Long?, locked: Boolean = false) {
+        val clock = SessionClock.read(ctx)
+        val now = clock.wallMs
+        val lockIt = locked && plannedMs != null
         val data = repo.update { d ->
-            if (d.active != null || d.goal(goalId) == null) {
+            val goal = d.goal(goalId)
+            if (d.active != null || goal == null) {
                 d
             } else {
                 d.copy(
@@ -50,8 +59,15 @@ object SessionController {
                         startedAt = now,
                         runningSince = now,
                         plannedMs = plannedMs,
+                        lock = if (lockIt) SessionLock(goal.focus) else null,
+                        clock = clock,
                     ),
                     settings = d.settings.copy(lastPlannedMinutes = plannedMs?.let { (it / MINUTE).toInt() }),
+                    goals = if (goal.focus.isOn && goal.focus.lockSessions != lockIt) {
+                        d.goals.map { if (it.id == goalId) it.copy(focus = it.focus.copy(lockSessions = lockIt)) else it }
+                    } else {
+                        d.goals
+                    },
                 )
             }
         }
@@ -60,7 +76,14 @@ object SessionController {
         afterChange(ctx)
     }
 
+    /** True while the running session is locked: nothing may pause, stop or end it before its time is up. */
+    fun isLocked(ctx: Context): Boolean {
+        checkClock(ctx)
+        return repo.data.active?.isLocked(System.currentTimeMillis()) == true
+    }
+
     fun pause(ctx: Context) {
+        if (isLocked(ctx)) return
         val now = System.currentTimeMillis()
         repo.update { d ->
             val a = d.active
@@ -76,17 +99,21 @@ object SessionController {
     }
 
     fun resume(ctx: Context) {
-        val now = System.currentTimeMillis()
+        val clock = SessionClock.read(ctx)
         val data = repo.update { d ->
             val a = d.active
-            if (a == null || a.isRunning) d else d.copy(active = a.copy(runningSince = now))
+            if (a == null || a.isRunning) d else d.copy(active = a.copy(runningSince = clock.wallMs, clock = clock))
         }
         applyFocus(ctx, data)
         afterChange(ctx)
     }
 
-    /** Ends the session and saves it. Returns the saved session, or null if it was under a minute. */
+    /**
+     * Ends the session and saves it. Returns the saved session, or null if it was under a minute or
+     * is locked: a locked session only ends when its time is up ([StopReason.COMPLETED]).
+     */
     fun stop(ctx: Context, reason: StopReason): Session? {
+        if (reason != StopReason.COMPLETED && isLocked(ctx)) return null
         val now = System.currentTimeMillis()
         val hadSession = repo.data.active != null
         var saved: Session? = null
@@ -128,6 +155,7 @@ object SessionController {
 
     /** Alarm: the planned session time is up. */
     fun onPlannedEnd(ctx: Context) {
+        checkClock(ctx)
         val end = repo.data.active?.plannedEndAt() ?: return
         if (System.currentTimeMillis() + 1500 < end) {
             afterChange(ctx) // fired early (for example the clock changed): reschedule
@@ -138,6 +166,7 @@ object SessionController {
 
     /** Alarm: the weekly target should have just been reached. */
     fun onGoalReached(ctx: Context) {
+        checkClock(ctx)
         val now = System.currentTimeMillis()
         val data = repo.data
         val active = data.active ?: return
@@ -151,6 +180,7 @@ object SessionController {
 
     /** Makes the notification, alarms and (optionally) quiet mode match the saved state. */
     fun resync(ctx: Context, reapplyFocus: Boolean) {
+        checkClock(ctx)
         val active = repo.data.active
         if (active == null) {
             Notifier.cancel(ctx, Notifier.ID_SESSION)
@@ -169,7 +199,18 @@ object SessionController {
         val active = data.active ?: return
         if (!active.isRunning) return
         val goal = data.goal(active.goalId) ?: return
-        if (goal.focus.quiet) QuietMode.activate(ctx, goal.focus, goal.name) else QuietMode.deactivate(ctx)
+        val focus = active.focus(goal)
+        if (focus.quiet) QuietMode.activate(ctx, focus, goal.name) else QuietMode.deactivate(ctx)
+    }
+
+    /**
+     * If the phone's clock was changed since the last check, keeps the running session's time real
+     * (see [ActiveSession.checkedAgainst]), so changing the clock can't end a locked session early.
+     */
+    private fun checkClock(ctx: Context) {
+        val before = repo.data.active ?: return
+        val checked = before.checkedAgainst(SessionClock.read(ctx))
+        if (checked != before) repo.update { d -> if (d.active == before) d.copy(active = checked) else d }
     }
 
     private fun afterChange(ctx: Context) {
@@ -275,7 +316,9 @@ object SessionController {
         }
     }
 
+    /** Deletes a goal and its sessions. Refused while the goal's session is locked. */
     fun deleteGoal(ctx: Context, id: String) {
+        if (repo.data.active?.goalId == id && isLocked(ctx)) return
         Alarms.cancelReminder(ctx, id)
         Notifier.cancelGoalReminder(ctx, id)
         if (repo.data.active?.goalId == id) {
@@ -302,7 +345,10 @@ object SessionController {
         resync(ctx, reapplyFocus = false)
     }
 
-    /** Settings → Turn off app blocking: no goal blocks apps any more, starting right now. */
+    /**
+     * Settings → Turn off app blocking: no goal blocks apps any more, starting right now. A locked
+     * session keeps the settings it started with until its time is up (Settings doesn't offer this then).
+     */
     fun turnOffAppBlocking(ctx: Context) {
         repo.update { d ->
             d.copy(

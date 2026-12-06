@@ -238,9 +238,9 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
                 startGoalId = null
                 nav.focusSetup()
             },
-            onStart = { plannedMs ->
+            onStart = { plannedMs, locked ->
                 startGoalId = null
-                SessionController.start(context, goal.id, plannedMs)
+                SessionController.start(context, goal.id, plannedMs, locked)
                 nav.session()
             },
         )

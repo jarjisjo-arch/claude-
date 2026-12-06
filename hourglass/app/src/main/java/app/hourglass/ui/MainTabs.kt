@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -32,9 +33,25 @@ private const val TAB_TASKS = 1
 
 /** The two tabs at the bottom: Goals (the weekly timer) and Tasks (the to-do list). */
 @Composable
-fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0) {
+fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, startRequest: StartRequest? = null) {
     var tab by rememberSaveable { mutableIntStateOf(TAB_GOALS) }
-    LaunchedEffect(openTasksRequests) { if (openTasksRequests > 0) tab = TAB_TASKS }
+    // Each request is handled once: coming back from another screen doesn't switch tabs again.
+    var tasksRequestsSeen by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(openTasksRequests) {
+        if (openTasksRequests > tasksRequestsSeen) {
+            tasksRequestsSeen = openTasksRequests
+            tab = TAB_TASKS
+        }
+    }
+    var startRequestsSeen by rememberSaveable { mutableIntStateOf(0) }
+    var startGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(startRequest) {
+        if (startRequest != null && startRequest.number > startRequestsSeen) {
+            startRequestsSeen = startRequest.number
+            tab = TAB_GOALS
+            startGoalId = startRequest.goalId
+        }
+    }
     // Each tab keeps its scroll position and anything open in it while you look at the other.
     val tabs = rememberSaveableStateHolder()
     val today = toDate(now, ZoneId.systemDefault())
@@ -75,7 +92,7 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0) {
             tabs.SaveableStateProvider(tab) {
                 when (tab) {
                     TAB_TASKS -> TasksScreen(data, now, nav)
-                    else -> HomeScreen(data, now, nav)
+                    else -> HomeScreen(data, now, nav, requestedStart = startGoalId, onRequestedStartShown = { startGoalId = null })
                 }
             }
         }

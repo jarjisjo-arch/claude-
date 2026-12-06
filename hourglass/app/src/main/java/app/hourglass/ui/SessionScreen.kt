@@ -67,7 +67,7 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = nav.back) { Icon(HgIcons.ExpandMore, "Back to your goals") }
                 Spacer(Modifier.weight(1f))
-                StatusChip(if (active.isRunning) "Focusing" else "Paused", if (active.isRunning) color else MaterialTheme.colorScheme.onSurfaceVariant)
+                SessionStatusChip(active, now, color)
             }
             Spacer(Modifier.weight(1f))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -97,26 +97,36 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             Spacer(Modifier.size(28.dp))
             SessionLine(active, now, color, centered = true)
             Spacer(Modifier.weight(1f))
-            FocusStatus(goal.focus, perms, running = active.isRunning, onSetup = { nav.focusSetup() })
+            FocusStatus(active.focus(goal), perms, running = active.isRunning, onSetup = { nav.focusSetup() })
             Spacer(Modifier.size(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
-                BigButton(
-                    label = if (active.isRunning) "Pause" else "Resume",
-                    filled = false,
-                    color = color,
-                    onClick = {
-                        if (active.isRunning) SessionController.pause(context) else SessionController.resume(context)
-                    },
-                ) { Icon(if (active.isRunning) HgIcons.Pause else HgIcons.Play, null, Modifier.size(32.dp)) }
-                BigButton(
-                    label = "Stop",
-                    filled = true,
-                    color = color,
-                    onClick = { SessionController.stop(context, SessionController.StopReason.IN_APP) },
-                ) { Icon(HgIcons.Stop, null, Modifier.size(32.dp)) }
+            if (active.isLocked(now)) {
+                LockedNote(active, color)
+            } else {
+                PauseAndStop(active.isRunning, color)
             }
             Spacer(Modifier.size(24.dp))
         }
+    }
+}
+
+@Composable
+private fun PauseAndStop(running: Boolean, color: androidx.compose.ui.graphics.Color) {
+    val context = LocalContext.current
+    Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
+        BigButton(
+            label = if (running) "Pause" else "Resume",
+            filled = false,
+            color = color,
+            onClick = {
+                if (running) SessionController.pause(context) else SessionController.resume(context)
+            },
+        ) { Icon(if (running) HgIcons.Pause else HgIcons.Play, null, Modifier.size(32.dp)) }
+        BigButton(
+            label = "Stop",
+            filled = true,
+            color = color,
+            onClick = { SessionController.stop(context, SessionController.StopReason.IN_APP) },
+        ) { Icon(HgIcons.Stop, null, Modifier.size(32.dp)) }
     }
 }
 

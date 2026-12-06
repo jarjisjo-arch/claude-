@@ -137,6 +137,8 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
     val enableNotifications = rememberNotificationEnabler()
     val color = GoalPalette.color(draft.colorIndex)
     val firstDay = firstDayOf(data.settings)
+    // This goal's session, while it's locked: it keeps its settings, and the goal can't be deleted.
+    val lockedUntil = data.active?.takeIf { existing != null && it.goalId == existing.id && it.isLocked(now) }?.plannedEndAt()
 
     // Existing goals save as you edit, so leaving never loses anything.
     fun change(new: GoalDraft) {
@@ -267,6 +269,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             ) {
                 FocusModeSettings(
                     focus = draft.focus,
+                    lockedUntil = lockedUntil,
                     perms = perms,
                     onChange = { change(draft.copy(focus = it)) },
                     onPickApps = { pickApps = true },
@@ -305,11 +308,19 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             } else {
                 TextButton(
                     onClick = { confirmDelete = true },
+                    enabled = lockedUntil == null,
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Icon(HgIcons.Delete, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Delete goal")
+                }
+                if (lockedUntil != null) {
+                    Text(
+                        "You can delete this goal after its locked session ends at ${timeOfDay(lockedUntil)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -396,6 +407,7 @@ private fun focusSummary(focus: FocusConfig): String {
             AppMode.ALLOW_ONLY -> add("Only ${plural(focus.allowedApps.size, "app")} allowed")
         }
         if (focus.quiet) add("Quiet mode")
+        if (focus.isOn && focus.lockSessions) add("Locked sessions")
     }
     return if (parts.isEmpty()) "Off · block distracting apps and silence calls" else parts.joinToString(" · ")
 }
@@ -490,11 +502,25 @@ private fun ExpandableCard(
 @Composable
 private fun FocusModeSettings(
     focus: FocusConfig,
+    lockedUntil: Long?,
     perms: PermissionState,
     onChange: (FocusConfig) -> Unit,
     onPickApps: () -> Unit,
     onSetup: () -> Unit,
 ) {
+    if (lockedUntil != null) {
+        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(HgIcons.Lock, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "This goal's session is locked until ${timeOfDay(lockedUntil)}. Changes here apply from the next session.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        Gap(12.dp)
+    }
     Text("Apps during a session", style = MaterialTheme.typography.titleSmall)
     Gap(8.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -564,6 +590,16 @@ private fun FocusModeSettings(
         if (!perms.quietMode) {
             TextButton(onClick = onSetup) { Text("Quiet mode needs a one-time setup ›") }
         }
+    }
+    if (focus.isOn) {
+        Gap(12.dp)
+        SwitchRow(
+            title = "Lock sessions",
+            subtitle = "No pausing or stopping until the time you pick is up, so blocked apps stay blocked. " +
+                "You can switch it off when you start.",
+            checked = focus.lockSessions,
+            onChange = { onChange(focus.copy(lockSessions = it)) },
+        )
     }
 }
 

@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,12 +38,15 @@ class MainActivity : ComponentActivity() {
     /** Goes up by one each time a task notification is tapped. */
     private var openTasksRequests by mutableIntStateOf(0)
 
+    /** Set when a reminder's Start asks for a goal's start screen (for a session that starts locked). */
+    private var startRequest by mutableStateOf<StartRequest?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            HourglassTheme { HourglassRoot(openSessionRequests, openTasksRequests) }
+            HourglassTheme { HourglassRoot(openSessionRequests, openTasksRequests, startRequest) }
         }
     }
 
@@ -60,6 +64,12 @@ class MainActivity : ComponentActivity() {
         when (intent?.action) {
             ACTION_OPEN_TASKS -> openTasksRequests++
             ACTION_OPEN_SESSION -> if (Graph.repo.data.active != null) openSessionRequests++
+            // Only shows the goal's start screen; starting is still up to the person holding the phone.
+            ACTION_OPEN_START -> {
+                val data = Graph.repo.data
+                val goal = data.goal(intent.getStringExtra(EXTRA_GOAL))
+                if (goal != null && data.active == null) startRequest = StartRequest(goal.id, (startRequest?.number ?: 0) + 1)
+            }
         }
     }
 
@@ -78,8 +88,13 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_OPEN_SESSION = "app.hourglass.action.OPEN_SESSION"
         const val ACTION_OPEN_TASKS = "app.hourglass.action.OPEN_TASKS"
+        const val ACTION_OPEN_START = "app.hourglass.action.OPEN_START"
+        const val EXTRA_GOAL = "goal"
     }
 }
+
+/** "Show the start screen of this goal"; [number] goes up with each request, so each is handled once. */
+data class StartRequest(val goalId: String, val number: Int)
 
 /** Screens are plain strings so the back stack can be saved and restored by Android. */
 object Routes {
@@ -105,7 +120,7 @@ private val stackSaver = listSaver<SnapshotStateList<String>, String>(
 )
 
 @Composable
-fun HourglassRoot(openSessionRequests: Int = 0, openTasksRequests: Int = 0) {
+fun HourglassRoot(openSessionRequests: Int = 0, openTasksRequests: Int = 0, startRequest: StartRequest? = null) {
     val context = LocalContext.current
     val data by Graph.repo.state.collectAsStateWithLifecycle()
     val stack = rememberSaveable(saver = stackSaver) { mutableStateListOf(Routes.HOME) }
@@ -125,19 +140,23 @@ fun HourglassRoot(openSessionRequests: Int = 0, openTasksRequests: Int = 0) {
         // A task notification was tapped: go back to the tabs (MainTabs then shows Tasks).
         if (openTasksRequests > 0) while (stack.size > 1) nav.back()
     }
+    LaunchedEffect(startRequest) {
+        // A goal's start screen was asked for: go back to the tabs (MainTabs then opens it on Goals).
+        if (startRequest != null) while (stack.size > 1) nav.back()
+    }
 
     val now = rememberNow(fast = data.active?.isRunning == true)
 
     Crossfade(targetState = stack.last(), label = "screens") { route ->
         screens.SaveableStateProvider(route) {
             when {
-                route == Routes.HOME -> MainTabs(data, now, nav, openTasksRequests)
+                route == Routes.HOME -> MainTabs(data, now, nav, openTasksRequests, startRequest)
                 route == Routes.SESSION -> SessionScreen(data, now, nav)
-                route == Routes.SETTINGS -> SettingsScreen(data, nav)
+                route == Routes.SETTINGS -> SettingsScreen(data, now, nav)
                 route == Routes.FOCUS_SETUP -> FocusSetupScreen(nav)
                 route.startsWith("edit/") -> GoalEditorScreen(route.removePrefix("edit/").takeIf { it != "new" }, data, now, nav)
                 route.startsWith("review/") -> ReviewScreen(data, now, route.removePrefix("review/").toIntOrNull() ?: 0, nav)
-                else -> MainTabs(data, now, nav, openTasksRequests)
+                else -> MainTabs(data, now, nav, openTasksRequests, startRequest)
             }
         }
     }

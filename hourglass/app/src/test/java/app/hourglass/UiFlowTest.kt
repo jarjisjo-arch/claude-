@@ -1,8 +1,11 @@
 package app.hourglass
 
 import android.provider.Settings
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isToggleable
@@ -202,5 +205,66 @@ class UiFlowTest {
         settle()
         assertEquals(listOf(Settings.ACTION_MANAGE_OVERLAY_PERMISSION), startedActivities().map { it.action })
         Screenshots.save(compose, "19-settings-app-blocking-off", compose.onRoot())
+    }
+
+    /**
+     * The user's request: a session that can't be stopped before its time is up, so a blocked app
+     * stays blocked. Start it locked, then look for any way to stop it in the app.
+     */
+    @Test
+    fun aLockedSessionHasNoWayToStopItEarly() {
+        Graph.repo.update { it.copy(goals = listOf(goal(appMode = AppMode.BLOCK))) }
+        grantAppBlocking()
+        open()
+        tap("Start")
+        tap("15m")
+        tap("Lock until the time is up")
+        compose.onNodeWithText("No pausing or stopping before", substring = true).assertExists()
+        tap("Start locked · 15m")
+        // Asked once more, with the time it unlocks.
+        compose.onNodeWithText("Lock 15m of Spanish?").assertExists()
+        tap("Start locked")
+
+        val active = Graph.repo.data.active!!
+        assertTrue(active.isLocked(System.currentTimeMillis()))
+        assertEquals(15 * 60_000L, active.plannedMs)
+        assertTrue("remembered for next time", Graph.repo.data.goals.single().focus.lockSessions)
+
+        // The timer: no Pause, no Stop.
+        compose.onNodeWithText("Locked until", substring = true).assertExists()
+        compose.onNodeWithText("Pause").assertDoesNotExist()
+        compose.onNodeWithText("Stop").assertDoesNotExist()
+        Screenshots.save(compose, "28-locked-session", compose.onRoot())
+
+        // The home screen: the same.
+        tapIcon("Back to your goals")
+        compose.onNodeWithText("Locked until", substring = true).assertExists()
+        compose.onNodeWithText("Stop").assertDoesNotExist()
+
+        // Settings can't turn the blocking off meanwhile.
+        tapIcon("Settings")
+        compose.onNodeWithText("Turn off app blocking").assertIsNotEnabled()
+        compose.onNodeWithText("Your locked session blocks apps until", substring = true).assertExists()
+        tapIcon("Back")
+        assertTrue(Graph.repo.data.active!!.isLocked(System.currentTimeMillis()))
+    }
+
+    /** The goal's own screen, if it's open during its locked session: changes wait, and it can't be deleted. */
+    @Test
+    fun theGoalScreenDuringALockedSession() {
+        Graph.repo.update { it.copy(goals = listOf(goal(appMode = AppMode.BLOCK))) }
+        grantAppBlocking()
+        app.hourglass.session.SessionController.start(TestData.app, "spanish", 15 * 60_000L, locked = true)
+        compose.setContent {
+            HourglassTheme {
+                val data by Graph.repo.state.collectAsState()
+                app.hourglass.ui.GoalEditorScreen("spanish", data, System.currentTimeMillis(), app.hourglass.ui.Nav({}, {}))
+            }
+        }
+        settle()
+        compose.onNodeWithText("Delete goal").assertIsNotEnabled()
+        compose.onNodeWithText("You can delete this goal after its locked session ends", substring = true).assertExists()
+        // The focus section is already open, since this goal uses focus mode.
+        compose.onNodeWithText("Changes here apply from the next session", substring = true).assertExists()
     }
 }

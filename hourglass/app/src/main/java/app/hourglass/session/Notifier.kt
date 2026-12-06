@@ -124,6 +124,8 @@ object Notifier {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        // A locked session has no Pause or Stop until its time is up.
+        val locked = active.isLocked(now)
         if (active.isRunning) {
             if (done < target) {
                 builder.setContentTitle("${goal.displayName()}: time left this week")
@@ -139,10 +141,13 @@ object Notifier {
             }
             val end = active.plannedEndAt()
             builder.setContentText(
-                if (end != null) "Session ends at ${timeOfDay(ctx, end)}"
-                else "Session started at ${timeOfDay(ctx, active.startedAt)} · no time limit",
+                when {
+                    end != null && locked -> "Locked until ${timeOfDay(ctx, end)}"
+                    end != null -> "Session ends at ${timeOfDay(ctx, end)}"
+                    else -> "Session started at ${timeOfDay(ctx, active.startedAt)} · no time limit"
+                },
             )
-            builder.addAction(0, "Pause", button(ctx, ActionReceiver.PAUSE))
+            if (!locked) builder.addAction(0, "Pause", button(ctx, ActionReceiver.PAUSE))
         } else {
             builder.setContentTitle("${goal.displayName()}: paused")
                 .setShowWhen(false)
@@ -151,7 +156,7 @@ object Notifier {
                 )
             builder.addAction(0, "Resume", button(ctx, ActionReceiver.RESUME))
         }
-        builder.addAction(0, "Stop", button(ctx, ActionReceiver.STOP))
+        if (!locked) builder.addAction(0, "Stop", button(ctx, ActionReceiver.STOP))
         return builder.build()
     }
 

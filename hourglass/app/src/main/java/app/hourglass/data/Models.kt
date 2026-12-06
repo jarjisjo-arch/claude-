@@ -1,6 +1,7 @@
 package app.hourglass.data
 
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 
 /** One stretch of counted time, in epoch milliseconds. */
 @Serializable
@@ -35,8 +36,45 @@ data class ActiveSession(
     val runningSince: Long? = null,
     /** Planned focus time for this session; null means no time limit. */
     val plannedMs: Long? = null,
+    /**
+     * Set for a locked session: it can't be paused or stopped until [plannedMs] is up, and it keeps
+     * the focus settings it started with.
+     */
+    val lock: SessionLock? = null,
+    /** Where the phone's clocks stood when [runningSince] was last checked; see [checkedAgainst]. */
+    val clock: ClockCheck? = null,
 ) {
     val isRunning: Boolean get() = runningSince != null
+
+    /** True while a locked session's time isn't up: until then it can't be paused or stopped. */
+    fun isLocked(now: Long): Boolean {
+        val planned = plannedMs ?: return false
+        return lock != null && elapsedMs(now) < planned
+    }
+
+    /** What focus mode does during this session: a locked session keeps the settings it started with. */
+    fun focus(goal: Goal): FocusConfig = lock?.focus ?: goal.focus
+
+    /**
+     * Keeps the running time real when the phone's clock is changed. Measured against the time since
+     * the phone started, which changing the clock doesn't move, a jump of the clock since the last
+     * check moves [runningSince] by the same amount. So setting the clock forward doesn't end a session
+     * early or add time to it, and setting it back doesn't make it longer. Across a restart this can't
+     * be measured: the time the phone was off counts by the clock, as it always has.
+     */
+    fun checkedAgainst(current: ClockCheck): ActiveSession {
+        val since = runningSince ?: return this
+        val last = clock ?: return copy(clock = current)
+        if (last.boot < 0 || current.boot < 0) return this // can't tell a restart from a clock change
+        if (current.boot != last.boot || current.uptimeMs < last.uptimeMs) return copy(clock = current)
+        val jump = (current.wallMs - last.wallMs) - (current.uptimeMs - last.uptimeMs)
+        if (abs(jump) < CLOCK_JUMP_MS) return this
+        return copy(
+            startedAt = if (segments.isEmpty()) startedAt + jump else startedAt,
+            runningSince = since + jump,
+            clock = current,
+        )
+    }
 
     fun completedMs(): Long = segments.sumOf { it.ms }
 
@@ -54,7 +92,30 @@ data class ActiveSession(
         val planned = plannedMs ?: return null
         return since + (planned - completedMs()).coerceAtLeast(0)
     }
+
+    companion object {
+        /** Smaller differences between the two clocks are ignored (the phone fine-tunes its clock now and then). */
+        const val CLOCK_JUMP_MS = 2_000L
+    }
 }
+
+/** The terms of a locked session, fixed when it starts. */
+@Serializable
+data class SessionLock(
+    /** The goal's focus settings at the start. Changing the goal only applies from the next session. */
+    val focus: FocusConfig,
+)
+
+/** Where the phone's clocks stood at one moment. */
+@Serializable
+data class ClockCheck(
+    /** How many times the phone has started (Settings.Global.BOOT_COUNT), or -1 if unknown. */
+    val boot: Int,
+    /** SystemClock.elapsedRealtime(): time since the phone started, which changing the clock doesn't move. */
+    val uptimeMs: Long,
+    /** System.currentTimeMillis(): the phone's clock. */
+    val wallMs: Long,
+)
 
 /**
  * A weekly target that applies from [fromEpochDay] onward. Goals keep a history so that
@@ -86,6 +147,8 @@ data class FocusConfig(
     val calls: People = People.FAVORITES,
     val messages: People = People.FAVORITES,
     val repeatCallers: Boolean = true,
+    /** Start this goal's sessions locked: no pausing or stopping until the chosen time is up. */
+    val lockSessions: Boolean = false,
 ) {
     /** True when app blocking would actually block something. */
     val blocksApps: Boolean

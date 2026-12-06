@@ -4,11 +4,13 @@ import android.app.AppOpsManager
 import android.app.Application
 import android.content.Intent
 import android.os.Process
+import android.provider.Settings
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.Goal
 import app.hourglass.data.Segment
+import app.hourglass.data.SessionLock
 import app.hourglass.data.TargetChange
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -30,13 +32,17 @@ object TestData {
         focus = FocusConfig(appMode = appMode, blockedApps = listOf(INSTAGRAM), allowedApps = listOf(INSTAGRAM)),
     )
 
-    /** A goal that blocks Instagram, with a session for it that started [minutesAgo] minutes ago. */
-    fun blockingSession(running: Boolean = true, minutesAgo: Long = 5, plannedMinutes: Long? = null) {
+    /**
+     * A goal that blocks Instagram, with a session for it that started [minutesAgo] minutes ago;
+     * a [locked] one (with [plannedMinutes]) can't be paused or stopped until its time is up.
+     */
+    fun blockingSession(running: Boolean = true, minutesAgo: Long = 5, plannedMinutes: Long? = null, locked: Boolean = false) {
         val now = System.currentTimeMillis()
         val start = now - minutesAgo * 60_000
+        val goal = goal(appMode = AppMode.BLOCK)
         Graph.repo.update {
             it.copy(
-                goals = listOf(goal(appMode = AppMode.BLOCK)),
+                goals = listOf(goal),
                 active = ActiveSession(
                     id = "session",
                     goalId = "spanish",
@@ -44,9 +50,15 @@ object TestData {
                     runningSince = if (running) start else null,
                     segments = if (running) emptyList() else listOf(Segment(start, now)),
                     plannedMs = plannedMinutes?.let { m -> m * 60_000 },
+                    lock = if (locked) SessionLock(goal.focus) else null,
                 ),
             )
         }
+    }
+
+    /** How many times the phone has started (Android counts them; Robolectric starts without a count). */
+    fun setBootCount(count: Int) {
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BOOT_COUNT, count)
     }
 
     /** The two switches app blocking needs: Usage access and Display over other apps. */

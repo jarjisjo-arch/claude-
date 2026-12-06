@@ -60,6 +60,7 @@ class BlockActivity : ComponentActivity() {
                     appName = appName,
                     goalName = rules?.goalName,
                     timeLeftMs = rules?.plannedEndAt?.let { it - now },
+                    locked = rules?.locked == true,
                     stillBlocked = pkg != null && rules?.blocks(pkg) == true,
                     onHome = ::goHome,
                     onOpenHourglass = ::openHourglass,
@@ -104,6 +105,7 @@ internal fun BlockScreen(
     appName: String,
     goalName: String?,
     timeLeftMs: Long?,
+    locked: Boolean,
     stillBlocked: Boolean,
     onHome: () -> Unit,
     onOpenHourglass: () -> Unit,
@@ -130,6 +132,9 @@ internal fun BlockScreen(
                 when {
                     !stillBlocked -> "Your focus session ended or is paused."
                     goalName == null -> "You're in a focus session."
+                    locked && timeLeftMs != null && timeLeftMs > 0 ->
+                        "You're focusing on $goalName, and this session is locked. $appName opens again in " +
+                            "${formatClock(timeLeftMs, roundUp = true)}."
                     timeLeftMs != null && timeLeftMs > 0 ->
                         "You're focusing on $goalName. ${formatClock(timeLeftMs, roundUp = true)} left in this session."
                     else -> "You're focusing on $goalName. It opens again when you pause or stop the session."

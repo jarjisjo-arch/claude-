@@ -68,7 +68,11 @@ import java.time.ZoneOffset
 
 private val quickLengths = listOf(15, 25, 45, 60, 90)
 
-/** "Start <goal>": pick an exact number of minutes (or no limit), then start. */
+/**
+ * "Start <goal>": pick an exact number of minutes (or no limit), then start. For a goal with focus
+ * mode the session can also be locked (no pausing or stopping until the time is up), which asks
+ * once more before starting.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun StartSessionSheet(
@@ -78,12 +82,17 @@ fun StartSessionSheet(
     perms: PermissionState,
     onDismiss: () -> Unit,
     onSetup: () -> Unit,
-    onStart: (plannedMs: Long?) -> Unit,
+    onStart: (plannedMs: Long?, locked: Boolean) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val last = data.settings.lastPlannedMinutes
+    val canLock = goal.focus.isOn
+    // A locked session needs a time limit, so the two exclude each other.
+    var locked by rememberSaveable { mutableStateOf(canLock && goal.focus.lockSessions) }
     var minutes by rememberSaveable { mutableIntStateOf(last ?: 45) }
-    var noLimit by rememberSaveable { mutableStateOf(last == null) }
+    var noLimit by rememberSaveable { mutableStateOf(last == null && !locked) }
+    var confirmLock by rememberSaveable { mutableStateOf(false) }
+    val plannedMs = minutes.coerceAtLeast(1) * MINUTE
     val color = GoalPalette.color(goal.colorIndex)
     val progress = data.progressFor(goal, now, firstDayOf(data.settings), ZoneId.systemDefault())
 
@@ -169,23 +178,82 @@ fun StartSessionSheet(
                         label = { Text(formatDuration(m * MINUTE)) },
                     )
                 }
-                FilterChip(selected = noLimit, onClick = { noLimit = !noLimit }, label = { Text("No limit") })
+                FilterChip(
+                    selected = noLimit,
+                    onClick = {
+                        noLimit = !noLimit
+                        if (noLimit) locked = false
+                    },
+                    label = { Text("No limit") },
+                )
             }
-            if (goal.focus.isOn) {
+            if (canLock) {
                 Gap(12.dp)
                 FocusStatus(goal.focus, perms, running = true, onSetup = onSetup)
+                Gap(8.dp)
+                SwitchRow(
+                    title = "Lock until the time is up",
+                    subtitle = if (locked) {
+                        "No pausing or stopping before ${timeOfDay(now + plannedMs)}"
+                    } else {
+                        "No pausing or stopping early, so blocked apps stay blocked"
+                    },
+                    checked = locked,
+                    onChange = { on ->
+                        locked = on
+                        if (on) noLimit = false
+                    },
+                )
             }
             Gap(20.dp)
             Button(
-                onClick = { onStart(if (noLimit) null else minutes.coerceAtLeast(1) * MINUTE) },
+                onClick = { if (locked) confirmLock = true else onStart(if (noLimit) null else plannedMs, false) },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnGoalColor),
             ) {
-                Icon(HgIcons.Play, null, Modifier.size(22.dp))
+                Icon(if (locked) HgIcons.Lock else HgIcons.Play, null, Modifier.size(22.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (noLimit) "Start" else "Start ${formatDuration(minutes.coerceAtLeast(1) * MINUTE)}")
+                Text(
+                    when {
+                        noLimit -> "Start"
+                        locked -> "Start locked · ${formatDuration(plannedMs)}"
+                        else -> "Start ${formatDuration(plannedMs)}"
+                    },
+                )
             }
         }
+    }
+
+    if (confirmLock) {
+        // Asked once more because, once started, a locked session can't be undone.
+        AlertDialog(
+            onDismissRequest = { confirmLock = false },
+            icon = { Icon(HgIcons.Lock, null) },
+            title = { Text("Lock ${formatDuration(plannedMs)} of ${goal.name}?") },
+            text = {
+                Text(
+                    "Until ${timeOfDay(System.currentTimeMillis() + plannedMs)} you can't pause or stop this session, " +
+                        "and ${lockedWhat(goal)} Phone calls still work.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLock = false
+                    onStart(plannedMs, true)
+                }) { Text("Start locked") }
+            },
+            dismissButton = { TextButton(onClick = { confirmLock = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The end of "… you can't pause or stop this session, and …" for what the goal's focus mode does. */
+private fun lockedWhat(goal: Goal): String {
+    val focus = goal.focus
+    return when {
+        focus.blocksApps && focus.quiet -> "blocked apps stay blocked and quiet mode stays on."
+        focus.blocksApps -> "blocked apps stay blocked."
+        else -> "quiet mode stays on."
     }
 }
 

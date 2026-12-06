@@ -32,7 +32,8 @@ class EntryPointTest {
     fun otherAppsCantStartASessionThroughTheMainScreen() {
         Graph.repo.update { it.copy(goals = listOf(goal())) }
         // What any app could send to the launcher screen, including what older versions accepted.
-        for (action in listOf("app.hourglass.action.START_GOAL", MainActivity.ACTION_OPEN_SESSION, null)) {
+        val actions = listOf("app.hourglass.action.START_GOAL", MainActivity.ACTION_OPEN_SESSION, MainActivity.ACTION_OPEN_START, null)
+        for (action in actions) {
             val intent = Intent(app, MainActivity::class.java).setAction(action).putExtra("goal", "spanish")
             Robolectric.buildActivity(MainActivity::class.java, intent).setup().destroy()
         }

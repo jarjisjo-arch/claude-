@@ -160,7 +160,8 @@ class FocusService : Service() {
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val background = if (dark) 0xFF141218.toInt() else 0xFFFFFBFE.toInt()
         val textColor = if (dark) 0xFFE6E1E5.toInt() else 0xFF1C1B1F.toInt()
-        val goal = FocusRules.current(this)?.goalName ?: "your goal"
+        val rules = FocusRules.current(this)
+        val goal = rules?.goalName ?: "your goal"
 
         val root = object : LinearLayout(this) {
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -185,7 +186,11 @@ class FocusService : Service() {
         )
         root.addView(
             TextView(this).apply {
-                text = "You're focusing on $goal. It opens again when you pause or stop the session."
+                text = if (rules?.locked == true) {
+                    "You're focusing on $goal, and this session is locked. It opens again when the time is up."
+                } else {
+                    "You're focusing on $goal. It opens again when you pause or stop the session."
+                }
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTextColor(textColor)
                 gravity = Gravity.CENTER

@@ -51,9 +51,13 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(data: AppData, nav: Nav) {
+fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
     val context = LocalContext.current
     val settings = data.settings
+    // While a locked session runs, nothing here can undo the focus settings it started with.
+    val lockedSession = data.active?.takeIf { it.isLocked(now) }
+    val lockedFocus = lockedSession?.lock?.focus
+    val lockedUntil = lockedSession?.plannedEndAt()?.let { timeOfDay(it) } ?: "its time is up"
     var pickNudgeTime by rememberSaveable { mutableStateOf(false) }
     var confirmTurnOff by rememberSaveable { mutableStateOf(false) }
     val resumeTick = rememberResumeTick()
@@ -151,10 +155,12 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                     QuietMode.deactivate(context)
                     Toast.makeText(context, "Quiet mode is off", Toast.LENGTH_SHORT).show()
                 },
+                enabled = lockedFocus?.quiet != true,
                 modifier = Modifier.padding(top = 8.dp),
             ) { Text("Turn quiet mode off now") }
             Text(
-                "Only needed if quiet mode ever stays on after a session.",
+                if (lockedFocus?.quiet == true) "Your locked session keeps quiet mode on until $lockedUntil."
+                else "Only needed if quiet mode ever stays on after a session.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -167,7 +173,14 @@ fun SettingsScreen(data: AppData, nav: Nav) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Gap(8.dp)
-                if (goalsBlockingApps > 0) {
+                if (lockedFocus?.blocksApps == true) {
+                    OutlinedButton(onClick = {}, enabled = false) { Text("Turn off app blocking") }
+                    Text(
+                        "Your locked session blocks apps until $lockedUntil. You can turn app blocking off after that.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (goalsBlockingApps > 0) {
                     OutlinedButton(onClick = { confirmTurnOff = true }) { Text("Turn off app blocking") }
                 } else {
                     Text(

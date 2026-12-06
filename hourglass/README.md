@@ -48,14 +48,26 @@ Closing the add/edit sheet keeps what you typed.
 
 - **Apps**: block chosen apps, or allow only chosen apps, while a session runs. Phone,
   Settings, the keyboard and the home screen always work. Pausing or stopping the session
-  unblocks everything immediately; there is no strict mode. Needs two one-time switches:
-  *Usage access* and *Display over other apps* (on Android 15+, first App info → ⋮ →
+  unblocks everything immediately, unless the session is locked (below). Needs two one-time
+  switches: *Usage access* and *Display over other apps* (on Android 15+, first App info → ⋮ →
   *Allow restricted settings*). Settings → *Turn off app blocking* turns it off in every goal
   at once and opens both phone pages so Hourglass's access can be switched off again.
 - **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
   (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
   keep working; other notifications wait silently in the notification shade. Your own Do Not
   Disturb settings are never changed.
+- **Locked sessions**: on the start screen of a goal with focus mode, *Lock until the time is up*
+  (needs a time limit; *Lock sessions* in the goal makes it the default). After a confirmation, the
+  session can't be paused or stopped until its time is up: the timer, the home screen and the
+  notification show "Locked until …" instead of Pause and Stop, and the session ends by itself
+  at that time. Until then the goal can't be deleted, no other session can start, Settings can't
+  turn off app blocking or quiet mode, and changes to the goal's focus settings apply from the
+  next session. Setting the phone's clock forward or back doesn't move the end: the session
+  compares the clock with the time since the phone started and corrects any jump of 2 seconds or
+  more. Restarting the phone brings the blocking back as soon as it has started, and the time it
+  was off still counts. A reminder's *Start* opens the start screen instead of locking straight
+  away. What Hourglass can't prevent: Android's own ways out, such as force-stopping or
+  uninstalling the app, or switching off its *Usage access* or *Display over other apps*.
 
 ## Privacy
 

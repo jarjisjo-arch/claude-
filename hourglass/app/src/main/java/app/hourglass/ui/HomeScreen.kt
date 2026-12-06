@@ -32,6 +32,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,8 +81,12 @@ import app.hourglass.ui.theme.StatusColors
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
+/**
+ * The Goals tab. [requestedStart] is a goal whose start screen was asked for from outside (a
+ * reminder's Start for a goal whose sessions start locked); [onRequestedStartShown] marks it handled.
+ */
 @Composable
-fun HomeScreen(data: AppData, now: Long, nav: Nav) {
+fun HomeScreen(data: AppData, now: Long, nav: Nav, requestedStart: String? = null, onRequestedStartShown: () -> Unit = {}) {
     val context = LocalContext.current
     val zone = ZoneId.systemDefault()
     val firstDay = firstDayOf(data.settings)
@@ -94,6 +99,12 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
 
     var startGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     var logGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(requestedStart) {
+        if (requestedStart != null) {
+            if (data.active == null) startGoalId = requestedStart
+            onRequestedStartShown()
+        }
+    }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         SessionController.resync(context, reapplyFocus = false)
     }
@@ -181,9 +192,9 @@ fun HomeScreen(data: AppData, now: Long, nav: Nav) {
                 startGoalId = null
                 nav.focusSetup()
             },
-            onStart = { plannedMs ->
+            onStart = { plannedMs, locked ->
                 startGoalId = null
-                SessionController.start(context, goal.id, plannedMs)
+                SessionController.start(context, goal.id, plannedMs, locked)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !perms.notifications) {
                     askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
@@ -332,7 +343,7 @@ private fun NowCard(
             GoalAvatar(goal.emoji, goal.name, color, 40.dp)
             Spacer(Modifier.width(12.dp))
             Text(goal.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            StatusChip(if (active.isRunning) "Focusing" else "Paused", if (active.isRunning) color else MaterialTheme.colorScheme.onSurfaceVariant)
+            SessionStatusChip(active, now, color)
         }
         Gap(14.dp)
         Text(
@@ -347,28 +358,32 @@ private fun NowCard(
         Gap(12.dp)
         SessionLine(active, now, color)
         Gap(16.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (active.isRunning) {
-                OutlinedButton(onClick = onPause, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, color)) {
-                    Icon(HgIcons.Pause, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pause")
+        if (active.isLocked(now)) {
+            LockedNote(active, color)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (active.isRunning) {
+                    OutlinedButton(onClick = onPause, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, color)) {
+                        Icon(HgIcons.Pause, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Pause")
+                    }
+                } else {
+                    OutlinedButton(onClick = onResume, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, color)) {
+                        Icon(HgIcons.Play, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Resume")
+                    }
                 }
-            } else {
-                OutlinedButton(onClick = onResume, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, color)) {
-                    Icon(HgIcons.Play, null, Modifier.size(18.dp))
+                Button(
+                    onClick = onStop,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnGoalColor),
+                ) {
+                    Icon(HgIcons.Stop, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Resume")
+                    Text("Stop")
                 }
-            }
-            Button(
-                onClick = onStop,
-                modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = OnGoalColor),
-            ) {
-                Icon(HgIcons.Stop, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Stop")
             }
         }
     }
@@ -390,7 +405,7 @@ fun SessionLine(active: ActiveSession, now: Long, color: Color, centered: Boolea
         if (planned != null) {
             Gap(8.dp)
             ProgressTrack(elapsed.toFloat() / planned, color, height = 6.dp, modifier = if (centered) Modifier.width(220.dp) else Modifier)
-            if (end != null) {
+            if (end != null && !active.isLocked(now)) {
                 Gap(6.dp)
                 Text(
                     "Ends at ${timeOfDay(end)}",
@@ -401,6 +416,38 @@ fun SessionLine(active: ActiveSession, now: Long, color: Color, centered: Boolea
             }
         } else if (!active.isRunning) {
             Text("Paused", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** "Focusing", "Paused" or, while Pause and Stop are switched off, "Locked". */
+@Composable
+fun SessionStatusChip(active: ActiveSession, now: Long, color: Color) {
+    when {
+        active.isLocked(now) -> StatusChip("Locked", color)
+        active.isRunning -> StatusChip("Focusing", color)
+        else -> StatusChip("Paused", MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** In place of Pause and Stop while a locked session's time isn't up. */
+@Composable
+fun LockedNote(active: ActiveSession, color: Color, modifier: Modifier = Modifier) {
+    Surface(shape = MaterialTheme.shapes.large, color = color.copy(alpha = 0.14f), modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(HgIcons.Lock, null, Modifier.size(24.dp))
+            Spacer(Modifier.width(14.dp))
+            Column {
+                Text(
+                    active.plannedEndAt()?.let { "Locked until ${timeOfDay(it)}" } ?: "Locked",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    "Pause and Stop come back when the time is up.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
