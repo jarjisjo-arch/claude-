@@ -27,6 +27,14 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 - **Streaks** and **weekly nudges**: a nudge when a goal falls behind, and last week's results
   when a new week starts.
 
+### Tasks tab
+
+A to-do list next to the goals (bottom bar: Goals / Tasks). Each task can have a date (Today,
+Tomorrow, any date or none), a reminder time (notification with **Done** and **Later**), and a
+goal; a task linked to a goal has a ▶ button that starts that goal's timer. Tasks are grouped
+into Overdue, Today, Upcoming, Someday and Done, and the tab's badge counts what's due today.
+Closing the add/edit sheet keeps what you typed.
+
 ### Focus mode (per goal, optional)
 
 - **Apps**: block chosen apps, or allow only chosen apps, while a session runs. Phone,

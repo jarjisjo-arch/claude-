@@ -36,12 +36,15 @@ class MainActivity : ComponentActivity() {
     /** Goes up by one each time something outside the app (a reminder's Start) asks for the timer. */
     private var openSessionRequests by mutableIntStateOf(0)
 
+    /** Goes up by one each time a task notification is tapped. */
+    private var openTasksRequests by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            HourglassTheme { HourglassRoot(openSessionRequests) }
+            HourglassTheme { HourglassRoot(openSessionRequests, openTasksRequests) }
         }
     }
 
@@ -52,6 +55,10 @@ class MainActivity : ComponentActivity() {
 
     /** "Start" on a reminder: start that goal (with the last session length) and show the timer. */
     private fun handleIntent(intent: Intent?) {
+        if (intent?.action == ACTION_OPEN_TASKS) {
+            openTasksRequests++
+            return
+        }
         if (intent?.action != ACTION_START_GOAL) return
         val goalId = intent.getStringExtra(EXTRA_GOAL) ?: return
         Notifier.cancelGoalReminder(this, goalId)
@@ -76,6 +83,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_START_GOAL = "app.hourglass.action.START_GOAL"
+        const val ACTION_OPEN_TASKS = "app.hourglass.action.OPEN_TASKS"
         const val EXTRA_GOAL = "goal"
     }
 }
@@ -104,7 +112,7 @@ private val stackSaver = listSaver<SnapshotStateList<String>, String>(
 )
 
 @Composable
-fun HourglassRoot(openSessionRequests: Int = 0) {
+fun HourglassRoot(openSessionRequests: Int = 0, openTasksRequests: Int = 0) {
     val context = LocalContext.current
     val data by Graph.repo.state.collectAsStateWithLifecycle()
     val stack = rememberSaveable(saver = stackSaver) { mutableStateListOf(Routes.HOME) }
@@ -120,19 +128,23 @@ fun HourglassRoot(openSessionRequests: Int = 0) {
     }
     BackHandler(enabled = stack.size > 1) { nav.back() }
     LaunchedEffect(openSessionRequests) { if (openSessionRequests > 0) nav.session() }
+    LaunchedEffect(openTasksRequests) {
+        // A task notification was tapped: go back to the tabs (MainTabs then shows Tasks).
+        if (openTasksRequests > 0) while (stack.size > 1) nav.back()
+    }
 
     val now = rememberNow(fast = data.active?.isRunning == true)
 
     Crossfade(targetState = stack.last(), label = "screens") { route ->
         screens.SaveableStateProvider(route) {
             when {
-                route == Routes.HOME -> HomeScreen(data, now, nav)
+                route == Routes.HOME -> MainTabs(data, now, nav, openTasksRequests)
                 route == Routes.SESSION -> SessionScreen(data, now, nav)
                 route == Routes.SETTINGS -> SettingsScreen(data, nav)
                 route == Routes.FOCUS_SETUP -> FocusSetupScreen(nav)
                 route.startsWith("edit/") -> GoalEditorScreen(route.removePrefix("edit/").takeIf { it != "new" }, data, now, nav)
                 route.startsWith("review/") -> ReviewScreen(data, now, route.removePrefix("review/").toIntOrNull() ?: 0, nav)
-                else -> HomeScreen(data, now, nav)
+                else -> MainTabs(data, now, nav, openTasksRequests)
             }
         }
     }

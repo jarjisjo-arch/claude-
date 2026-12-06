@@ -143,9 +143,37 @@ data class AppData(
     val pendingNoteSessionId: String? = null,
     /** Epoch day of the week start whose summary notification was already sent. */
     val lastSummaryWeek: Long? = null,
+    val tasks: List<TaskItem> = emptyList(),
 ) {
     fun goal(id: String?): Goal? = goals.firstOrNull { it.id == id }
     fun session(id: String?): Session? = sessions.firstOrNull { it.id == id }
+    fun task(id: String?): TaskItem? = tasks.firstOrNull { it.id == id }
+}
+
+/** A to-do on the Tasks tab. A date and a time are both optional; a time also means a reminder. */
+@Serializable
+data class TaskItem(
+    val id: String,
+    val title: String,
+    val dueEpochDay: Long? = null,
+    /** Minutes after midnight; only used together with [dueEpochDay]. */
+    val dueMinute: Int? = null,
+    val goalId: String? = null,
+    val createdAt: Long,
+    val doneAt: Long? = null,
+) {
+    val isDone: Boolean get() = doneAt != null
+}
+
+/** What the task sheet edits; saved with the sheet's state so nothing typed is lost. */
+@Serializable
+data class TaskDraft(
+    val title: String = "",
+    val dueEpochDay: Long? = null,
+    val dueMinute: Int? = null,
+    val goalId: String? = null,
+) {
+    val isValid: Boolean get() = title.isNotBlank()
 }
 
 /** What the goal screen edits. Saved with the screen's state, so nothing typed is lost. */

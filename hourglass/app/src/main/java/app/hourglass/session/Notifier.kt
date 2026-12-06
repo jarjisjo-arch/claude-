@@ -32,6 +32,7 @@ object Notifier {
     const val CH_SESSION = "session"
     const val CH_ALERTS = "alerts"
     const val CH_REMINDERS = "reminders"
+    const val CH_TASKS = "tasks"
 
     const val ID_SESSION = 1
     const val ID_SESSION_DONE = 2
@@ -39,6 +40,7 @@ object Notifier {
     const val ID_SUMMARY = 4
     const val ID_SAVE_PROBLEM = 5
     private const val ID_GOAL_REMINDER_BASE = 2000
+    private const val ID_TASK_BASE = 100_000
     private const val ID_GOAL_REACHED_BASE = 1000
 
     fun createChannels(ctx: Context) {
@@ -51,6 +53,9 @@ object Notifier {
                 },
                 NotificationChannel(CH_ALERTS, "Session alerts", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "When a session's time is up or you reach a weekly goal"
+                },
+                NotificationChannel(CH_TASKS, "Task reminders", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "At the time you set on a task"
                 },
                 NotificationChannel(CH_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "A nudge when a goal falls behind, and last week's results"
@@ -237,6 +242,41 @@ object Notifier {
     }
 
     fun cancelGoalReminder(ctx: Context, goalId: String) = cancel(ctx, reminderId(goalId))
+
+    private fun taskNotificationId(taskId: String) = ID_TASK_BASE + (taskId.hashCode() and 0xffff)
+
+    /** A task's time has come: Done ticks it off, Later asks again in 30 minutes. */
+    fun showTaskReminder(ctx: Context, task: app.hourglass.data.TaskItem, goal: Goal?) {
+        val open = PendingIntent.getActivity(
+            ctx,
+            ("open-task:${task.id}").hashCode(),
+            Intent(ctx, MainActivity::class.java)
+                .setAction(MainActivity.ACTION_OPEN_TASKS)
+                .setData(Uri.parse("hourglass://tasks/${task.id}"))
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        fun taskButton(action: String) = PendingIntent.getBroadcast(
+            ctx,
+            ("$action:${task.id}").hashCode(),
+            Intent(ctx, ActionReceiver::class.java)
+                .setAction(action)
+                .setData(Uri.parse("hourglass://task-action/${task.id}/$action"))
+                .putExtra(Alarms.EXTRA_TASK, task.id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val builder = base(ctx, CH_TASKS)
+            .setContentTitle(task.title)
+            .setContentText(goal?.let { "For ${it.displayName()}" } ?: "Task reminder")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .addAction(0, "Done", taskButton(ActionReceiver.TASK_DONE))
+            .addAction(0, "Later", taskButton(ActionReceiver.TASK_LATER))
+        goal?.let { builder.setColor(GoalPalette.argb(it.colorIndex)) }
+        post(ctx, taskNotificationId(task.id), builder.build())
+    }
+
+    fun cancelTaskReminder(ctx: Context, taskId: String) = cancel(ctx, taskNotificationId(taskId))
 
     /** A save failed (usually a full phone). Removed again as soon as a save works. */
     fun showSaveProblem(ctx: Context) {

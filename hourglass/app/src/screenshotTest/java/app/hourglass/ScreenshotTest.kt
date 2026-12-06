@@ -140,6 +140,22 @@ class ScreenshotTest {
                 null
             },
             settings = Settings(weekStart = 1),
+            tasks = sampleTasks(),
+        )
+    }
+
+    private fun sampleTasks(): List<app.hourglass.data.TaskItem> {
+        val today = LocalDate.parse("2026-12-03").toEpochDay()
+        fun t(id: String, title: String, due: Long? = null, minute: Int? = null, goal: String? = null, done: Long? = null) =
+            app.hourglass.data.TaskItem(id = id, title = title, dueEpochDay = due, dueMinute = minute, goalId = goal, createdAt = at("2026-12-01T09:00"), doneAt = done)
+        return listOf(
+            t("t1", "Return the library book", due = today - 1),
+            t("t2", "Read chapter 4", due = today, minute = 20 * 60, goal = "coding"),
+            t("t3", "Practice the F to C chord change", due = today, goal = "guitar"),
+            t("t4", "Review irregular verbs", due = today + 1, minute = 18 * 60 + 30, goal = "spanish"),
+            t("t5", "Buy a notebook for Spanish", due = today + 4),
+            t("t6", "Find a book club"),
+            t("t7", "Watch the grammar video", due = today, goal = "spanish", done = at("2026-12-03T08:00")),
         )
     }
 
@@ -292,5 +308,62 @@ class ScreenshotTest {
         org.junit.Assert.assertEquals("Read a book", app.hourglass.Graph.repo.data.goals.single().name)
         step("23: org.junit.Assert.assertEquals('Read a book', app.hourglass.G")
         save("13-after-saving-new-goal", compose.onRoot())
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun tasksTabDark() = shoot("14-tasks-dark") { app.hourglass.ui.MainTabs(sample(withActive = false), now, nav, openTasksRequests = 1) }
+
+    @Test
+    fun tasksTab() = shoot("15-tasks-light") { app.hourglass.ui.MainTabs(sample(withActive = false), now, nav, openTasksRequests = 1) }
+
+    @Test
+    fun goalsTabWithBottomBar() = shoot("16-goals-tab") { app.hourglass.ui.MainTabs(sample(withActive = false), now, nav) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun editTaskSheet() = shootTopWindow("17-edit-task-dark") {
+        val data = sample(withActive = false)
+        app.hourglass.ui.TaskSheet(
+            existing = data.tasks[1],
+            data = data,
+            today = LocalDate.parse("2026-12-03"),
+            onDismiss = {},
+        )
+    }
+
+    /** Add a task on the Tasks tab, then tick it off. */
+    @Test
+    fun addAndFinishATask() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { HourglassTheme { app.hourglass.ui.HourglassRoot() } }
+        fun settle() {
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1_500)
+            compose.waitForIdle()
+        }
+        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        settle()
+        compose.onNodeWithText("Tasks").performSemanticsAction(click)
+        settle()
+        compose.onNodeWithText("Add a task").performSemanticsAction(click)
+        settle()
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Read chapter 4")
+        settle()
+        compose.onNodeWithText("Today").performSemanticsAction(click)
+        settle()
+        compose.onNodeWithText("Add task").performSemanticsAction(click)
+        settle()
+        compose.onNodeWithText("Read chapter 4").assertExists()
+        compose.onNodeWithText("1 task to do today").assertExists()
+        org.junit.Assert.assertEquals(
+            listOf("Read chapter 4"),
+            app.hourglass.Graph.repo.data.tasks.filter { !it.isDone }.map { it.title },
+        )
+        compose.onAllNodes(androidx.compose.ui.test.isToggleable())[0].performSemanticsAction(click)
+        settle()
+        compose.onNodeWithText("Done (1)").assertExists()
+        org.junit.Assert.assertTrue(app.hourglass.Graph.repo.data.tasks.single { it.title == "Read chapter 4" }.isDone)
+        save("18-task-done", compose.onRoot())
     }
 }

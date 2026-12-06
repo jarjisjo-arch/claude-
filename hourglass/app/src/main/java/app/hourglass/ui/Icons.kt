@@ -83,6 +83,20 @@ object HgIcons {
     }
     val ExpandMore by lazy { icon("ExpandMore", "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z") }
     val ExpandLess by lazy { icon("ExpandLess", "M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.58L18,14z") }
+    val Checklist by lazy {
+        icon(
+            "Checklist",
+            "M22,7h-9v2h9V7zM22,15h-9v2h9V15zM5.54,11L2,7.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,11zM5.54,19L2," +
+                "15.46l1.41,-1.41l2.12,2.12l4.24,-4.24l1.41,1.41L5.54,19z",
+        )
+    }
+    val Event by lazy {
+        icon(
+            "Event",
+            "M17,12h-5v5h5v-5zM16,1v2H8V1H6v2H5c-1.11,0 -1.99,0.9 -1.99,2L3,19c0,1.1 0.89,2 2,2h14c1.1,0 2,-0.9 2,-2V5c0," +
+                "-1.1 -0.9,-2 -2,-2h-1V1h-2zM19,19H5V8h14v11z",
+        )
+    }
     val Settings by lazy {
         icon(
             "Settings",

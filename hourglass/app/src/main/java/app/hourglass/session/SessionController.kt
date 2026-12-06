@@ -289,6 +289,7 @@ object SessionController {
             d.copy(
                 goals = d.goals.filterNot { it.id == id },
                 sessions = d.sessions.filterNot { it.goalId == id },
+                tasks = d.tasks.map { if (it.goalId == id) it.copy(goalId = null) else it },
                 pendingNoteSessionId = if (pendingGoal == id) null else d.pendingNoteSessionId,
             )
         }

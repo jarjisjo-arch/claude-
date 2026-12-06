@@ -11,6 +11,7 @@ import app.hourglass.data.Settings
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.msInWeek
 import app.hourglass.logic.nextReminderAt
+import app.hourglass.logic.reminderAt
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import java.time.Instant
@@ -94,6 +95,51 @@ object Alarms {
     /** "Later" on a reminder: ask again in [delayMs]. */
     fun snoozeReminder(ctx: Context, goalId: String, delayMs: Long) {
         reminderPending(ctx, goalId, snoozed = true, PendingIntent.FLAG_UPDATE_CURRENT)
+            ?.let { setExact(ctx, it, System.currentTimeMillis() + delayMs) }
+    }
+
+    // ---- Task reminders ------------------------------------------------------------------
+
+    const val TASK_REMINDER = "app.hourglass.action.TASK_REMINDER"
+    const val EXTRA_TASK = "task"
+
+    private fun taskPending(ctx: Context, taskId: String, snoozed: Boolean, flags: Int): PendingIntent? =
+        PendingIntent.getBroadcast(
+            ctx,
+            ("task:$taskId:$snoozed").hashCode(),
+            Intent(ctx, AlarmReceiver::class.java)
+                .setAction(TASK_REMINDER)
+                .setData(Uri.parse("hourglass://task/$taskId/${if (snoozed) "later" else "regular"}"))
+                .putExtra(EXTRA_TASK, taskId),
+            PendingIntent.FLAG_IMMUTABLE or flags,
+        )
+
+    /** Sets an alarm for every open task whose time is still ahead; clears the rest. */
+    fun scheduleTaskReminders(ctx: Context, data: AppData, now: Long = System.currentTimeMillis()) {
+        val zone = ZoneId.systemDefault()
+        for (task in data.tasks) {
+            if (task.isDone) continue // ticking a task off cancels its alarms (TaskActions.setDone)
+            val at = task.reminderAt(zone)
+            if (at == null || at <= now) {
+                cancelTaskReminder(ctx, task.id, includeSnoozed = false)
+            } else {
+                taskPending(ctx, task.id, snoozed = false, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setExact(ctx, it, at) }
+            }
+        }
+    }
+
+    fun cancelTaskReminder(ctx: Context, taskId: String, includeSnoozed: Boolean = true) {
+        val am = alarmManager(ctx)
+        for (snoozed in if (includeSnoozed) listOf(false, true) else listOf(false)) {
+            taskPending(ctx, taskId, snoozed, PendingIntent.FLAG_NO_CREATE)?.let {
+                am.cancel(it)
+                it.cancel()
+            }
+        }
+    }
+
+    fun snoozeTask(ctx: Context, taskId: String, delayMs: Long) {
+        taskPending(ctx, taskId, snoozed = true, PendingIntent.FLAG_UPDATE_CURRENT)
             ?.let { setExact(ctx, it, System.currentTimeMillis() + delayMs) }
     }
 
