@@ -41,6 +41,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,14 +164,22 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, badge:
                     Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 9.dp, y = (-7).dp)
+                        .clearAndSetSemantics { contentDescription = "$badge due today" }
                         .heightIn(min = 17.dp)
                         .widthIn(min = 17.dp)
-                        .background(c.warn, CircleShape)
+                        // On the filled pill, the badge flips to the pill's text color so it stays readable.
+                        .background(if (selected) c.onPrimary else c.warn, CircleShape)
                         .border(2.dp, if (selected) c.primary else c.raised, CircleShape)
                         .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("$badge", color = OnGoalColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, style = Hg.type.bodySmall)
+                    Text(
+                        "$badge",
+                        color = if (selected) c.primary else OnGoalColor,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        style = Hg.type.bodySmall,
+                    )
                 }
             }
         }

@@ -318,7 +318,7 @@ private fun SummaryCard(review: Review, week: Week, today: LocalDate) {
         Text(title, style = Hg.type.bodyMedium, color = c.textSecondary)
         Gap(18.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("$reached/${review.goals.size}", "goals reached", Modifier.weight(1f))
+            StatTile("$reached/${review.goals.size}", "reached", Modifier.weight(1f))
             StatTile(review.sessions.size.toString(), if (review.sessions.size == 1) "session" else "sessions", Modifier.weight(1f))
             StatTile("$activeDays/$daysSoFar", "days active", Modifier.weight(1f))
         }

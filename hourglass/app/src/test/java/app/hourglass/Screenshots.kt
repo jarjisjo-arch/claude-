@@ -2,6 +2,7 @@ package app.hourglass
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.View
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -16,7 +17,11 @@ object Screenshots {
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         // Draw the whole window that holds this node straight into a bitmap.
-        val root = (node.fetchSemanticsNode().root as ViewRootForTest).view.rootView
+        saveView((node.fetchSemanticsNode().root as ViewRootForTest).view.rootView, name)
+    }
+
+    fun saveView(root: View, name: String) {
+        if (!enabled) return
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         root.draw(Canvas(bitmap))
         val dir = File(System.getProperty("screenshotDir")!!).apply { mkdirs() }
