@@ -316,6 +316,30 @@ object SessionController {
         }
     }
 
+    /**
+     * The week planner: new weekly targets (minutes, by goal id) from today on. A goal's
+     * minimum stays as it is unless it would now be above the target.
+     */
+    fun setTargets(ctx: Context, minutesById: Map<String, Int>) {
+        if (minutesById.isEmpty()) return
+        val before = repo.data
+        val today = LocalDate.now()
+        val week = weekOf(System.currentTimeMillis(), firstDayOf(before.settings), ZoneId.systemDefault())
+        repo.update { d ->
+            d.copy(
+                goals = d.goals.map { g ->
+                    val minutes = minutesById[g.id]?.coerceIn(5, 168 * 60) ?: return@map g
+                    val minimum = g.targetFor(week).minimumMinutes?.coerceAtMost(minutes)
+                    g.withTarget(minutes, minimum, today)
+                },
+            )
+        }
+        val activeId = repo.data.active?.goalId
+        if (activeId != null && before.goal(activeId)?.targets != repo.data.goal(activeId)?.targets) {
+            resync(ctx, reapplyFocus = true)
+        }
+    }
+
     /** Deletes a goal and its sessions. Refused while the goal's session is locked. */
     fun deleteGoal(ctx: Context, id: String) {
         if (repo.data.active?.goalId == id && isLocked(ctx)) return

@@ -194,7 +194,37 @@ data class Settings(
     val reminderMinute: Int = 19 * 60,
     /** The session length picked last time; null means "no limit". */
     val lastPlannedMinutes: Int? = 60,
+    /** How much free time there is for goals each week, typed in by hand; null until it's set. */
+    val freeTime: FreeTime? = null,
 )
+
+@Serializable
+enum class FreeTimeMode { EACH_DAY, WEEK_TOTAL }
+
+/**
+ * The free time to share between goals: either so much on each day of the week, or one total for
+ * the whole week (spread evenly over its days when planning a day).
+ */
+@Serializable
+data class FreeTime(
+    val mode: FreeTimeMode = FreeTimeMode.EACH_DAY,
+    /** Minutes free on each day: index 0 = Monday ... 6 = Sunday. */
+    val dayMinutes: List<Int> = listOf(120, 120, 120, 120, 120, 240, 240),
+    /** Minutes free in the whole week, for [FreeTimeMode.WEEK_TOTAL]. */
+    val weekMinutes: Int = 18 * 60,
+) {
+    /** Minutes free on [isoDay] (1 = Monday ... 7 = Sunday); a weekly total is spread evenly, so this can be fractional. */
+    fun minutesOn(isoDay: Int): Double = when (mode) {
+        FreeTimeMode.EACH_DAY -> dayMinutes.getOrElse(isoDay - 1) { 0 }.toDouble()
+        FreeTimeMode.WEEK_TOTAL -> weekMinutes / 7.0
+    }
+
+    val weekTotalMinutes: Int
+        get() = when (mode) {
+            FreeTimeMode.EACH_DAY -> dayMinutes.take(7).sum()
+            FreeTimeMode.WEEK_TOTAL -> weekMinutes
+        }
+}
 
 @Serializable
 data class AppData(
