@@ -39,6 +39,8 @@ import app.hourglass.focus.PermissionState
 import app.hourglass.focus.Permissions
 import app.hourglass.focus.QuietMode
 import app.hourglass.logic.firstDayOf
+import app.hourglass.logic.MINUTE
+import app.hourglass.logic.formatDuration
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.Hg
 import java.time.DayOfWeek
@@ -113,6 +115,14 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                         color = c.textSecondary,
                     )
                 }
+                RowDivider()
+                ListRow(
+                    title = "Your hours",
+                    subtitle = settings.freeTime?.let { "${formatDuration(it.weekTotalMinutes * MINUTE)} free a week" } ?: "Set your free time and plan each day",
+                    icon = HgIcons.Hourglass,
+                    onClick = { nav.plan() },
+                    trailing = { Icon(HgIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.textTertiary) },
+                )
             }
 
             SectionHeader("Weekly nudges")

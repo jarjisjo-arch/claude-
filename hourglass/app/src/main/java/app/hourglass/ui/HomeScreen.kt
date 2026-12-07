@@ -67,7 +67,9 @@ import app.hourglass.focus.PermissionState
 import app.hourglass.logic.GoalProgress
 import app.hourglass.logic.Pace
 import app.hourglass.logic.PaceStatus
+import app.hourglass.logic.PlanDay
 import app.hourglass.logic.Week
+import app.hourglass.logic.WeekPlan
 import app.hourglass.logic.WeekResult
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatClock
@@ -79,6 +81,7 @@ import app.hourglass.logic.progressFor
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.toDate
 import app.hourglass.logic.weekOf
+import app.hourglass.logic.weekPlan
 import app.hourglass.logic.weekResult
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
@@ -104,6 +107,7 @@ fun HomeScreen(
     val firstDay = firstDayOf(data.settings)
     val week = weekOf(now, firstDay, zone)
     val progress = data.goals.map { data.progressFor(it, now, firstDay, zone) }
+    val plan = if (data.goals.isEmpty()) null else data.weekPlan(now, firstDay, zone)
     val saveProblem by Graph.repo.saveProblem.collectAsStateWithLifecycle()
     val loadProblem by Graph.repo.loadProblem.collectAsStateWithLifecycle()
     val resumeTick = rememberResumeTick()
@@ -167,6 +171,9 @@ fun HomeScreen(
         if (data.goals.isEmpty()) {
             item(key = "empty") { EmptyState(onAdd = { nav.editGoal(null) }) }
         }
+        plan?.today?.let { today ->
+            item(key = "today-plan") { TodayPlanCard(plan, today, onOpen = { nav.plan() }) }
+        }
         items(progress.filter { it.goal.id != active?.goalId }, key = { it.goal.id }) { p ->
             GoalCard(
                 p = p,
@@ -185,6 +192,9 @@ fun HomeScreen(
                     icon = HgIcons.Add,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (data.settings.freeTime == null) {
+                item(key = "plan-invite") { PlanInviteRow(onOpen = { nav.plan() }) }
             }
             item(key = "last-week") {
                 LastWeekRow(data, week.prev(), now, onOpen = { if (onOpenReview != null) onOpenReview() else nav.review(-1) })
@@ -613,6 +623,82 @@ private fun LastWeekRow(data: AppData, lastWeek: Week, now: Long, onOpen: () -> 
                     if (reached == goals.size) "Every goal reached 🎉" else "$reached of ${goals.size} goals reached",
                     style = Hg.type.labelLarge,
                     color = c.text,
+                )
+            }
+            Icon(HgIcons.ChevronRight, null, Modifier.size(20.dp), tint = c.textTertiary)
+        }
+    }
+}
+
+/** Today's share of each goal, from the week plan; tapping it opens "Your hours". */
+@Composable
+private fun TodayPlanCard(plan: WeekPlan, today: PlanDay, onOpen: () -> Unit) {
+    val c = Hg.colors
+    val items = today.items
+    val allDone = items.isNotEmpty() && items.all { it.doneMs >= it.ms }
+    val (headline, color) = when {
+        items.isEmpty() && plan.neededLeftMs == 0L -> "Every goal is done this week 🎉" to c.text
+        items.isEmpty() && today.freeMs == 0L -> "No free time today · enjoy the break" to c.text
+        items.isEmpty() -> "Nothing planned for today" to c.text
+        allDone -> "All done for today 🎉" to c.good
+        today.isOver -> "${formatDuration(today.plannedMs)} planned · only ${formatDuration(today.freeMs)} free" to c.warn
+        else -> "${formatDuration(today.plannedMs)} planned of ${formatDuration(today.freeMs)} free" to c.text
+    }
+    HgCard(onClick = onOpen, padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(HgIcons.Event, tint = c.accent)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Today's plan", style = Hg.type.bodySmall, color = c.textSecondary)
+                Text(headline, style = Hg.type.labelLarge, color = color)
+            }
+            Icon(HgIcons.ChevronRight, null, Modifier.size(20.dp), tint = c.textTertiary)
+        }
+        items.forEach { item ->
+            Gap(14.dp)
+            val goalColor = GoalPalette.color(item.goal.colorIndex)
+            val done = item.ms > 0 && item.doneMs >= item.ms
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoalDot(goalColor, size = 8.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    item.goal.name,
+                    style = Hg.type.bodyMedium,
+                    color = c.text,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    if (item.ms == 0L) "${formatDuration(item.doneMs)} done" else "${formatDuration(item.doneMs)} of ${formatDuration(item.ms)}",
+                    style = Hg.type.bodyMedium,
+                    color = if (done) c.good else c.textSecondary,
+                )
+                if (done) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(HgIcons.Check, "done", Modifier.size(14.dp), tint = c.good)
+                }
+            }
+            Gap(8.dp)
+            SandBar(if (item.ms == 0L) 1f else item.doneMs.toFloat() / item.ms, goalColor, height = 6.dp)
+        }
+    }
+}
+
+/** Until the free time is set: a small way into "Your hours". */
+@Composable
+private fun PlanInviteRow(onOpen: () -> Unit) {
+    val c = Hg.colors
+    HgCard(onClick = onOpen, padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconTile(HgIcons.Hourglass, tint = c.accent)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Plan your hours", style = Hg.type.labelLarge, color = c.text)
+                Text(
+                    "Enter your free time and see how to share it between your goals.",
+                    style = Hg.type.bodySmall,
+                    color = c.textSecondary,
                 )
             }
             Icon(HgIcons.ChevronRight, null, Modifier.size(20.dp), tint = c.textTertiary)

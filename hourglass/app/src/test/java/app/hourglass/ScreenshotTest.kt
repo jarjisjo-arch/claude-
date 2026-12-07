@@ -9,6 +9,8 @@ import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
+import app.hourglass.data.FreeTime
+import app.hourglass.data.FreeTimeMode
 import app.hourglass.data.Goal
 import app.hourglass.data.People
 import app.hourglass.data.RepeatEvery
@@ -21,9 +23,12 @@ import app.hourglass.focus.BlockScreen
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.HOUR
 import app.hourglass.logic.MINUTE
+import app.hourglass.logic.weekPlan
 import app.hourglass.ui.GoalEditorScreen
 import app.hourglass.ui.HomeScreen
+import app.hourglass.ui.FitDialog
 import app.hourglass.ui.Nav
+import app.hourglass.ui.PlanScreen
 import app.hourglass.ui.ReviewScreen
 import app.hourglass.ui.SessionScreen
 import app.hourglass.ui.SettingsScreen
@@ -38,6 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -179,6 +185,37 @@ class ScreenshotTest {
         compose.mainClock.advanceTimeBy(2_000)
         save(name, compose.onAllNodes(isRoot()).let { it[it.fetchSemanticsNodes().size - 1] })
     }
+
+    /** Weekdays 3h, Saturday 6h, Sunday 5h: 26h, less than the sample goals' 30h. */
+    private fun withFreeTime(d: AppData, days: List<Int> = listOf(180, 180, 180, 180, 180, 360, 300)) =
+        d.copy(settings = d.settings.copy(freeTime = FreeTime(FreeTimeMode.EACH_DAY, days)))
+
+    @Test
+    @Config(qualifiers = "w393dp-h1420dp-night-xxhdpi")
+    fun planOverDark() = shoot("32-plan-dark") { PlanScreen(withFreeTime(sample(withActive = false)), now, nav) }
+
+    @Test
+    @Config(qualifiers = "w393dp-h1420dp-xxhdpi")
+    fun planLight() = shoot("33-plan-light") {
+        PlanScreen(withFreeTime(sample(), listOf(240, 240, 240, 240, 240, 420, 420)), now, nav)
+    }
+
+    @Test
+    fun freeTimeSheet() = shootTopWindow("34-free-time-sheet") { PlanScreen(sample(withActive = false), now, nav) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun fitDialog() = shootTopWindow("35-fit-dialog-dark") {
+        val plan = withFreeTime(sample(withActive = false)).weekPlan(now, DayOfWeek.MONDAY, zone)!!
+        FitDialog(plan, onDismiss = {}, onApply = {})
+    }
+
+    @Test
+    fun homeTodayPlan() = shoot("36-home-today-plan") { HomeScreen(withFreeTime(sample(withActive = false)), now, nav) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun homeTodayPlanRunningDark() = shoot("37-home-today-plan-running-dark") { HomeScreen(withFreeTime(sample()), now, nav) }
 
     @Test
     fun home() = shoot("01-home") { HomeScreen(sample(withActive = false), now, nav) }

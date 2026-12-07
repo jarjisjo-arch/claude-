@@ -98,6 +98,35 @@ class UiFlowTest {
         Screenshots.save(compose, "13-after-saving-new-goal", compose.onRoot())
     }
 
+    /** Enter free time, see the goals don't fit, fit them, then nudge one with +. */
+    @Test
+    fun planTheWeeksHours() {
+        Graph.repo.update { it.copy(goals = listOf(goal("spanish"), goal("guitar").copy(colorIndex = 2))) }
+        open()
+        tap("Plan your hours")
+        // The free time sheet opens straight away: weekdays 2h, the weekend 4h.
+        compose.onNodeWithText("18h free in a week").assertExists()
+        tapIcon("More time for Monday")
+        compose.onNodeWithText("18h 30m free in a week").assertExists()
+        tap("Save")
+        val free = Graph.repo.data.settings.freeTime!!
+        assertEquals(150, free.dayMinutes[0])
+        assertEquals(18 * 60 + 30, free.weekTotalMinutes)
+
+        // Two 10h goals ask for 20h of the 18h 30m.
+        compose.onNodeWithText("1h 30m more than your free time").assertExists()
+        tap("Fit goals to 18h 30m")
+        tap("Apply")
+        fun targets() = Graph.repo.data.goals.associate { g -> g.id to g.targets.maxBy { it.fromEpochDay }.targetMinutes }
+        assertEquals(mapOf("spanish" to 555, "guitar" to 555), targets())
+        compose.onNodeWithText("Your goals fit your free time exactly").assertExists()
+
+        tapIcon("More time for Spanish")
+        assertEquals(570, targets()["spanish"])
+        compose.onNodeWithText("15m more than your free time").assertExists()
+        Screenshots.save(compose, "38-plan-after-fitting", compose.onRoot())
+    }
+
     /** Add a task on the Tasks tab, then tick it off. */
     @Test
     fun addAndFinishATask() {

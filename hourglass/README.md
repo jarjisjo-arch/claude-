@@ -43,6 +43,24 @@ Hourglass's design is called **Sand & Dusk**:
 - **Streaks** and **weekly nudges**: a nudge when a goal falls behind, and last week's results
   when a new week starts.
 
+### Your hours (week planner)
+
+Enter how much free time you have for your goals, either per day (Monday 2h, Saturday 4h…) or as
+one weekly total, with − / + in half-hour steps or typed exactly. **Your hours** (from the
+"Today's plan" card on the Week tab, or Settings → Your hours) then shows:
+
+- **How your week is shared**: what your goals' weekly times add up to against your free time, as
+  a bar in each goal's color, with "3h still free" or "4h more than your free time". Change any
+  goal's weekly time right there, or **Fit goals to 26h**: either keep their balance or share
+  evenly, in quarter hours, previewed before you apply it. New times apply from this week on.
+- **Day by day**: past days show what you did; today and later days show a plan. What's left of
+  each goal is spread over the remaining days by how much free time each has (5-minute steps).
+  Today's plan stays put while you work, and whatever today doesn't cover moves to later days.
+  Days that ask for more than their free time show in orange.
+
+The **Today's plan** card on the Week tab lists each goal's share of today ("25m of 2h 20m"),
+including a running session.
+
 ### Tasks tab
 
 A to-do list next to the goals (the dock at the bottom: Week / Tasks / Review). Each task can have a date (Today,

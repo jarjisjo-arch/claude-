@@ -102,6 +102,7 @@ object Routes {
     const val SETTINGS = "settings"
     const val FOCUS_SETUP = "focus-setup"
     const val SESSION = "session"
+    const val PLAN = "plan"
     fun edit(goalId: String?) = "edit/" + (goalId ?: "new")
     fun review(weekOffset: Int) = "review/$weekOffset"
 }
@@ -112,6 +113,7 @@ class Nav(private val push: (String) -> Unit, val back: () -> Unit) {
     fun settings() = push(Routes.SETTINGS)
     fun focusSetup() = push(Routes.FOCUS_SETUP)
     fun session() = push(Routes.SESSION)
+    fun plan() = push(Routes.PLAN)
 }
 
 private val stackSaver = listSaver<SnapshotStateList<String>, String>(
@@ -154,6 +156,7 @@ fun HourglassRoot(openSessionRequests: Int = 0, openTasksRequests: Int = 0, star
                 route == Routes.SESSION -> SessionScreen(data, now, nav)
                 route == Routes.SETTINGS -> SettingsScreen(data, now, nav)
                 route == Routes.FOCUS_SETUP -> FocusSetupScreen(nav)
+                route == Routes.PLAN -> PlanScreen(data, now, nav)
                 route.startsWith("edit/") -> GoalEditorScreen(route.removePrefix("edit/").takeIf { it != "new" }, data, now, nav)
                 route.startsWith("review/") -> ReviewScreen(data, now, route.removePrefix("review/").toIntOrNull() ?: 0, nav)
                 else -> MainTabs(data, now, nav, openTasksRequests, startRequest)
