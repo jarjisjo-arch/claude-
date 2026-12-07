@@ -150,7 +150,10 @@ covers a blocked app, the alarms and notification buttons, and taps through the 
 key is made, locked, stored, unlocked and replaced, with a software key standing in for the
 Android Keystore (which only exists on a real phone). The task tests cover the sections, every
 repeat pattern's next date (missed days, ticking off early, short months, a changed first day of
-the week), and ticking off repeating tasks from the list and from the reminder's buttons.
+the week), and ticking off repeating tasks from the list and from the reminder's buttons. The
+week planner tests cover how free time is shared out (each day's share, past days, today's plan
+staying put, too little free time, one weekly total, a week that starts on Sunday), fitting goals
+to the free time, and setting it all up by tapping through the screens.
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
