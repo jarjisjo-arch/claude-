@@ -109,7 +109,8 @@ Closing the add/edit sheet keeps what you typed.
   foreground service runs only while a session that blocks apps is running. It reads the app
   switches since its previous check, never more than the last 15 minutes (Usage access), keeps
   only the name of the app in front in memory, and never saves it. It shows the block screen with
-  *Display over other apps*. It can't read screen content.
+  *Display over other apps*; if Android doesn't let that screen open, the same screen covers the
+  app as an overlay instead. It can't read screen content.
 - **What other apps can reach.** Only the launcher screen and the receiver for the phone's
   restart and clock-change messages are open to other apps. The launcher screen only chooses what
   to show; a reminder's *Start* goes through a screen other apps can't open, so no other app can
@@ -126,8 +127,8 @@ Requires JDK 17+ and the Android SDK (platform 36).
 ```
 
 The tests include ones that run the app's Android parts without a phone (Robolectric): what other
-apps can reach, when app blocking starts and stops and how far back it reads, the alarms and
-notification buttons, and taps through the real screens. The encryption tests cover how the data
+apps can reach, when app blocking starts and stops and how far back it reads, the overlay that
+covers a blocked app, the alarms and notification buttons, and taps through the real screens. The encryption tests cover how the data
 key is made, locked, stored, unlocked and replaced, with a software key standing in for the
 Android Keystore (which only exists on a real phone). The task tests cover the sections, every
 repeat pattern's next date (missed days, ticking off early, short months, a changed first day of
