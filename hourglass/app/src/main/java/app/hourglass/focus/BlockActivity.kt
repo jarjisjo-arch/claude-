@@ -21,11 +21,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hourglass.logic.formatClock
@@ -60,23 +62,7 @@ class BlockActivity : ComponentActivity() {
             },
         )
         setContent {
-            HourglassTheme {
-                val now = rememberNow(fast = true)
-                val rules = FocusRules.current(this)
-                val pkg = blockedPkg
-                val appName = pkg?.let { AppCatalog.label(this, it) } ?: "This app"
-                BlockScreen(
-                    appName = appName,
-                    goalName = rules?.goalName,
-                    timeLeftMs = rules?.plannedEndAt?.let { it - now },
-                    locked = rules?.locked == true,
-                    stillBlocked = pkg != null && rules?.blocks(pkg) == true,
-                    onHome = ::goHome,
-                    onOpenHourglass = ::openHourglass,
-                    goalColorIndex = rules?.colorIndex,
-                    plannedMs = rules?.plannedMs,
-                )
-            }
+            HourglassTheme { LiveBlockScreen(blockedPkg, onHome = ::goHome, onOpenHourglass = ::openHourglass) }
         }
     }
 
@@ -109,6 +95,29 @@ class BlockActivity : ComponentActivity() {
         @Volatile
         var lastResumedAt = 0L
     }
+}
+
+/**
+ * [BlockScreen] for [pkg], kept up to date with the running session. [BlockActivity] shows it, and
+ * so does FocusService's overlay when Android doesn't let the activity open.
+ */
+@Composable
+internal fun LiveBlockScreen(pkg: String?, onHome: () -> Unit, onOpenHourglass: () -> Unit) {
+    val context = LocalContext.current
+    val now = rememberNow(fast = true)
+    val rules = FocusRules.current(context)
+    val appName = remember(pkg) { pkg?.let { AppCatalog.label(context, it) } ?: "This app" }
+    BlockScreen(
+        appName = appName,
+        goalName = rules?.goalName,
+        timeLeftMs = rules?.plannedEndAt?.let { it - now },
+        locked = rules?.locked == true,
+        stillBlocked = pkg != null && rules?.blocks(pkg) == true,
+        onHome = onHome,
+        onOpenHourglass = onOpenHourglass,
+        goalColorIndex = rules?.colorIndex,
+        plannedMs = rules?.plannedMs,
+    )
 }
 
 /**

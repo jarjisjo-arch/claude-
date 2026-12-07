@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,18 +51,22 @@ fun Glass(
     showLock: Boolean = state == GlassState.LOCKED,
 ) {
     val colors = Hg.colors
-    val shown by animateFloatAsState(left.coerceIn(0f, 1f), tween(900), label = "sand")
-    val flowing = state != GlassState.PAUSED && shown > 0.002f && shown < 0.998f
-    val phase = if (flowing) {
+    // The moving values are only read while drawing, so a running glass is redrawn each frame
+    // without being rebuilt.
+    val sand = animateFloatAsState(left.coerceIn(0f, 1f), tween(900), label = "sand")
+    val flowing = state != GlassState.PAUSED && left > 0.002f && left < 0.998f
+    val fall = if (flowing) {
         val transition = rememberInfiniteTransition(label = "stream")
-        transition.animateFloat(0f, 20f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "fall").value
+        transition.animateFloat(0f, 20f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "fall")
     } else {
-        0f
+        null
     }
     val outline = remember { GlassShape.outline() }
     val grains = remember { GlassShape.grains() }
     BoxWithConstraints(modifier.aspectRatio(GlassShape.W / GlassShape.H), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
+            val shown = sand.value
+            val phase = fall?.value ?: 0f
             val s = size.width / GlassShape.W
             // Lines keep a readable width when the glass is drawn small.
             val line = maxOf(2f * s, 1.2.dp.toPx()) / s

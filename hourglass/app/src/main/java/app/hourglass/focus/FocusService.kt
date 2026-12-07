@@ -6,7 +6,6 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
@@ -15,19 +14,25 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.FrameLayout
+import androidx.annotation.VisibleForTesting
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.hourglass.Graph
 import app.hourglass.session.Notifier
 import app.hourglass.ui.MainActivity
+import app.hourglass.ui.theme.HourglassTheme
 
 /**
  * Runs only while a session that blocks apps is running. Every ~0.7 seconds it checks which app
@@ -46,6 +51,7 @@ class FocusService : Service() {
     private var lastBlockedPkg: String? = null
     private var lastBlockAt = 0L
     private var overlay: View? = null
+    private var overlayOwner: OverlayOwner? = null
 
     override fun onBind(intent: Intent?) = null
 
@@ -154,16 +160,14 @@ class FocusService : Service() {
         }
     }
 
-    private fun showOverlay(pkg: String) {
+    /** Covers [pkg] with the same "you're focusing" screen, in a window of its own. */
+    @VisibleForTesting
+    internal fun showOverlay(pkg: String) {
         if (overlay != null || !Permissions.overlay(this)) return
         val wm = getSystemService(WindowManager::class.java) ?: return
-        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val background = if (dark) 0xFF141218.toInt() else 0xFFFFFBFE.toInt()
-        val textColor = if (dark) 0xFFE6E1E5.toInt() else 0xFF1C1B1F.toInt()
-        val rules = FocusRules.current(this)
-        val goal = rules?.goalName ?: "your goal"
-
-        val root = object : LinearLayout(this) {
+        val owner = OverlayOwner()
+        val root = object : FrameLayout(this) {
+            // Back goes to the home screen, like the screen's own button.
             override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                 if (event.keyCode == KeyEvent.KEYCODE_BACK) {
                     if (event.action == KeyEvent.ACTION_UP) goHome()
@@ -172,33 +176,15 @@ class FocusService : Service() {
                 return super.dispatchKeyEvent(event)
             }
         }
-        root.orientation = LinearLayout.VERTICAL
-        root.gravity = Gravity.CENTER
-        root.setBackgroundColor(background)
-        root.setPadding(dp(32), dp(32), dp(32), dp(32))
+        root.setViewTreeLifecycleOwner(owner)
+        root.setViewTreeSavedStateRegistryOwner(owner)
         root.addView(
-            TextView(this).apply {
-                text = "${AppCatalog.label(this@FocusService, pkg)} is blocked"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-                setTextColor(textColor)
-                gravity = Gravity.CENTER
-            },
-        )
-        root.addView(
-            TextView(this).apply {
-                text = if (rules?.locked == true) {
-                    "You're focusing on $goal, and this session is locked. It opens again when the time is up."
-                } else {
-                    "You're focusing on $goal. It opens again when you pause or stop the session."
+            ComposeView(this).apply {
+                setContent {
+                    HourglassTheme { LiveBlockScreen(pkg, onHome = ::goHome, onOpenHourglass = ::openHourglass) }
                 }
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                setTextColor(textColor)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(28))
             },
         )
-        root.addView(Button(this).apply { text = "Go to home screen"; setOnClickListener { goHome() } })
-        root.addView(Button(this).apply { text = "Open Hourglass"; setOnClickListener { openHourglass() } })
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -208,9 +194,12 @@ class FocusService : Service() {
             PixelFormat.OPAQUE,
         )
         try {
+            owner.resume()
             wm.addView(root, params)
             overlay = root
+            overlayOwner = owner
         } catch (e: Exception) {
+            owner.destroy()
             Log.w(TAG, "Could not show the block overlay", e)
         }
     }
@@ -222,6 +211,8 @@ class FocusService : Service() {
             getSystemService(WindowManager::class.java)?.removeView(view)
         } catch (_: Exception) {
         }
+        overlayOwner?.destroy()
+        overlayOwner = null
     }
 
     private fun goHome() {
@@ -239,8 +230,6 @@ class FocusService : Service() {
         }
         hideOverlay()
     }
-
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
         private const val TAG = "HourglassFocus"
@@ -274,5 +263,25 @@ class FocusService : Service() {
                 ctx.stopService(intent)
             }
         }
+    }
+}
+
+/**
+ * The overlay has no activity, so this gives its screen the lifecycle and saved state that Compose
+ * needs: running from when it's shown until it's taken away.
+ */
+private class OverlayOwner : SavedStateRegistryOwner {
+    private val registry = LifecycleRegistry(this)
+    private val savedState = SavedStateRegistryController.create(this)
+    override val lifecycle: Lifecycle get() = registry
+    override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+
+    fun resume() {
+        savedState.performRestore(null)
+        registry.currentState = Lifecycle.State.RESUMED
+    }
+
+    fun destroy() {
+        registry.currentState = Lifecycle.State.DESTROYED
     }
 }

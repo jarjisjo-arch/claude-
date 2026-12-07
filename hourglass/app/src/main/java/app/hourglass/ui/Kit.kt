@@ -67,6 +67,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -247,7 +248,8 @@ fun HgSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     ) {
         Box(
             Modifier
-                .offset(x = if (rtl) -x else x, y = 4.dp)
+                // Read while placing, so the sliding knob doesn't rebuild the switch each frame.
+                .offset { IntOffset((if (rtl) -x else x).roundToPx(), 4.dp.roundToPx()) }
                 .align(if (rtl) Alignment.TopEnd else Alignment.TopStart)
                 .size(22.dp)
                 .background(thumb, CircleShape),
