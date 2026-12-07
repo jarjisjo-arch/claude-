@@ -1,30 +1,37 @@
 package app.hourglass.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hourglass.data.AppData
@@ -33,14 +40,15 @@ import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatClock
 import app.hourglass.logic.progressFor
 import app.hourglass.session.SessionController
-import app.hourglass.ui.theme.ClockStyle
 import app.hourglass.ui.theme.GoalPalette
+import app.hourglass.ui.theme.Hg
 import app.hourglass.ui.theme.OnGoalColor
 import java.time.ZoneId
 
 /**
- * The full-screen timer. The big number is the idea Hourglass started from: the time you still
- * have to give this goal this week, counting down while you work.
+ * The full-screen timer. The hourglass shows this session's sand running out (or the week's,
+ * for a session with no limit); the big number is the idea Hourglass started from: the time you
+ * still have to give this goal this week, counting down while you work.
  */
 @Composable
 fun SessionScreen(data: AppData, now: Long, nav: Nav) {
@@ -52,107 +60,111 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
         LaunchedEffect(Unit) { nav.back() }
         return
     }
+    val c = Hg.colors
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
     val progress = data.progressFor(goal, now, firstDayOf(data.settings), ZoneId.systemDefault())
     val color = GoalPalette.color(goal.colorIndex)
-    val targetMs = progress.target.targetMs
-    val remaining = targetMs - progress.doneMs
+    val remaining = progress.target.targetMs - progress.doneMs
+    val locked = active.isLocked(now)
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(c.canvas)
+            .background(Brush.verticalGradient(0f to color.copy(alpha = if (c.isDark) 0.10f else 0.12f), 0.55f to Color.Transparent)),
+    ) {
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = nav.back) { Icon(HgIcons.ExpandMore, "Back to your goals") }
+                HgIconButton(HgIcons.ExpandMore, "Back to your goals", nav.back)
                 Spacer(Modifier.weight(1f))
-                SessionStatusChip(active, now, color)
+                SessionStatusPill(active, now, goal)
             }
-            Spacer(Modifier.weight(1f))
+            Gap(10.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalAvatar(goal.emoji, goal.name, color, 40.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(goal.name, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                GoalTile(goal.emoji, goal.name, color, size = 34.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.size(28.dp))
-            ProgressRing(
-                progress = progress.doneMs.toFloat() / targetMs,
-                color = color,
-                modifier = Modifier.size(280.dp),
-                stroke = 18.dp,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        if (remaining > 0) formatClock(remaining, roundUp = true) else "+" + formatClock(-remaining),
-                        style = MaterialTheme.typography.displayMedium.merge(ClockStyle),
-                    )
-                    Text(
-                        if (remaining > 0) "left this week" else "goal reached 🎉",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
+                Glass(
+                    left = glassLeft(active, now, progress),
+                    color = color,
+                    state = glassState(active, now),
+                    modifier = Modifier.heightIn(max = 320.dp).fillMaxHeight(),
+                )
             }
-            Spacer(Modifier.size(28.dp))
+            FixedDigits(
+                if (remaining > 0) formatClock(remaining, roundUp = true) else "+" + formatClock(-remaining),
+                style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.84f),
+                color = c.text,
+            )
+            Text(
+                if (remaining > 0) "left this week" else "extra this week · goal reached 🎉",
+                style = Hg.type.bodyLarge,
+                color = c.textSecondary,
+            )
+            Gap(16.dp)
             SessionLine(active, now, color, centered = true)
-            Spacer(Modifier.weight(1f))
+            Gap(18.dp)
             FocusStatus(active.focus(goal), perms, running = active.isRunning, onSetup = { nav.focusSetup() })
-            Spacer(Modifier.size(20.dp))
-            if (active.isLocked(now)) {
-                LockedNote(active, color)
+            Gap(18.dp)
+            if (locked) {
+                LockedNote(active)
             } else {
                 PauseAndStop(active.isRunning, color)
             }
-            Spacer(Modifier.size(24.dp))
+            Gap(12.dp)
         }
     }
 }
 
 @Composable
-private fun PauseAndStop(running: Boolean, color: androidx.compose.ui.graphics.Color) {
+private fun PauseAndStop(running: Boolean, color: Color) {
     val context = LocalContext.current
-    Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.Top) {
-        BigButton(
+    Row(horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.Top) {
+        BigRoundButton(
             label = if (running) "Pause" else "Resume",
-            filled = false,
-            color = color,
-            onClick = {
-                if (running) SessionController.pause(context) else SessionController.resume(context)
-            },
-        ) { Icon(if (running) HgIcons.Pause else HgIcons.Play, null, Modifier.size(32.dp)) }
-        BigButton(
+            icon = if (running) HgIcons.Pause else HgIcons.Play,
+            fill = Hg.colors.raised,
+            content = Hg.colors.text,
+            onClick = { if (running) SessionController.pause(context) else SessionController.resume(context) },
+        )
+        BigRoundButton(
             label = "Stop",
-            filled = true,
-            color = color,
+            icon = HgIcons.Stop,
+            fill = color,
+            content = OnGoalColor,
             onClick = { SessionController.stop(context, SessionController.StopReason.IN_APP) },
-        ) { Icon(HgIcons.Stop, null, Modifier.size(32.dp)) }
+        )
     }
 }
 
+/** A big round button with its name underneath; both are one button. */
 @Composable
-private fun BigButton(
-    label: String,
-    filled: Boolean,
-    color: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (filled) {
-            FilledIconButton(
-                onClick = onClick,
-                modifier = Modifier.size(76.dp),
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = color, contentColor = OnGoalColor),
-            ) { icon() }
-        } else {
-            FilledTonalIconButton(
-                onClick = onClick,
-                modifier = Modifier.size(76.dp),
-                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = color.copy(alpha = 0.18f)),
-            ) { icon() }
+private fun BigRoundButton(label: String, icon: ImageVector, fill: Color, content: Color, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    Column(
+        Modifier
+            .clip(CircleShape)
+            .clickable(interaction, null, role = Role.Button, onClick = onClick)
+            .padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(74.dp)
+                .clip(CircleShape)
+                .background(fill)
+                .indication(interaction, ripple(color = content)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, Modifier.size(30.dp), tint = content)
         }
-        Spacer(Modifier.size(8.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+        Gap(8.dp)
+        Text(label, style = Hg.type.labelLarge, color = Hg.colors.text)
     }
 }

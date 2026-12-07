@@ -6,6 +6,22 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 **Download:** [Hourglass.apk](https://github.com/jarjisjo-arch/claude-/releases/download/hourglass-latest/Hourglass.apk)
 (always the newest build; installing it over an older version keeps your data).
 
+## The look
+
+Hourglass's design is called **Sand & Dusk**:
+
+- **A real hourglass.** The Week screen, the timer and the "you're focusing" screen show your
+  session's sand running from the top bulb into the bottom one (the week's sand when a session has
+  no time limit). A locked session gets sand-colored caps and a lock at the waist.
+- **Dusk and Day.** Warm night colors, and a light sand version, follow the phone's dark mode.
+  Each goal has its own sand color, used on its cards, bars, check circles and timer.
+- **Type.** Fraunces (a soft serif) for titles and the big numbers, Manrope for everything else.
+  Both are under the SIL Open Font License 1.1; the license texts ship in
+  `app/src/main/assets/licenses/`.
+- **Three tabs** in a floating dock: **Week** (your goals), **Tasks** and **Review**. Settings
+  are behind the sliders button on the Week screen.
+- **The icon** is the same glass, half run through, with a one-color version for themed icons.
+
 ## What it does
 
 - **Weekly goals** with an icon, a color and an exact weekly time (hours + minutes), plus an
@@ -22,14 +38,14 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 - **Notes**: after each session, "What did you do? What's next?". The next step shows on the
   goal's card and when you start it again.
 - **Add time by hand** for work done without the timer (exact hours and minutes).
-- **Weekly review**: goals reached or missed, hours per day, a 16-week heatmap, your best
-  time of day, all-time totals, and every session with its notes.
+- **Weekly review** (its own tab): focus time, goals reached or missed, hours per day, a
+  16-week heatmap, your best time of day, all-time totals, and every session with its notes.
 - **Streaks** and **weekly nudges**: a nudge when a goal falls behind, and last week's results
   when a new week starts.
 
 ### Tasks tab
 
-A to-do list next to the goals (bottom bar: Goals / Tasks). Each task can have a date (Today,
+A to-do list next to the goals (the dock at the bottom: Week / Tasks / Review). Each task can have a date (Today,
 Tomorrow, **This week** = any day of the current week, any date, or none), a reminder time on a
 dated task (notification with **Done** and **Later**), and a goal; a task linked to a goal has a ▶
 button that starts that goal's timer. Tasks are grouped into Overdue, Today, This week, Later,

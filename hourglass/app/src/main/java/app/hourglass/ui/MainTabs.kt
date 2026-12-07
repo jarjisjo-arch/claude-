@@ -1,18 +1,30 @@
 package app.hourglass.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -21,20 +33,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.hourglass.data.AppData
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.groupTasks
 import app.hourglass.logic.toDate
+import app.hourglass.ui.theme.Hg
+import app.hourglass.ui.theme.OnGoalColor
 import java.time.ZoneId
 
-private const val TAB_GOALS = 0
+private const val TAB_WEEK = 0
 private const val TAB_TASKS = 1
+private const val TAB_REVIEW = 2
 
-/** The two tabs at the bottom: Goals (the weekly timer) and Tasks (the to-do list). */
+/** The three tabs in the floating dock: Week (the weekly timer), Tasks (the to-do list) and Review. */
 @Composable
 fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, startRequest: StartRequest? = null) {
-    var tab by rememberSaveable { mutableIntStateOf(TAB_GOALS) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_WEEK) }
     // Each request is handled once: coming back from another screen doesn't switch tabs again.
     var tasksRequestsSeen by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(openTasksRequests) {
@@ -48,53 +73,107 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, sta
     LaunchedEffect(startRequest) {
         if (startRequest != null && startRequest.number > startRequestsSeen) {
             startRequestsSeen = startRequest.number
-            tab = TAB_GOALS
+            tab = TAB_WEEK
             startGoalId = startRequest.goalId
         }
     }
-    // Each tab keeps its scroll position and anything open in it while you look at the other.
+    // Each tab keeps its scroll position and anything open in it while you look at another.
     val tabs = rememberSaveableStateHolder()
     val today = toDate(now, ZoneId.systemDefault())
     val firstDay = firstDayOf(data.settings)
     val dueNow = remember(data.tasks, today, firstDay) { groupTasks(data.tasks, today, firstDay).dueNowCount }
+    val canvas = Hg.colors.canvas
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                val colors = NavigationBarItemDefaults.colors(
-                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                    selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
-                )
-                NavigationBarItem(
-                    selected = tab == TAB_GOALS,
-                    onClick = { tab = TAB_GOALS },
-                    colors = colors,
-                    icon = { Icon(HgIcons.Hourglass, null) },
-                    label = { Text("Goals") },
-                )
-                NavigationBarItem(
-                    selected = tab == TAB_TASKS,
-                    onClick = { tab = TAB_TASKS },
-                    colors = colors,
-                    icon = {
-                        BadgedBox(badge = { if (dueNow > 0) Badge { Text("$dueNow") } }) {
-                            Icon(HgIcons.Checklist, null)
-                        }
-                    },
-                    label = { Text("Tasks") },
-                )
-            }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding).consumeWindowInsets(padding)) {
-            tabs.SaveableStateProvider(tab) {
-                when (tab) {
-                    TAB_TASKS -> TasksScreen(data, now, nav)
-                    else -> HomeScreen(data, now, nav, requestedStart = startGoalId, onRequestedStartShown = { startGoalId = null })
+    Box(Modifier.fillMaxSize().background(canvas)) {
+        CompositionLocalProvider(LocalBottomInset provides 92.dp) {
+            Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { shown ->
+                tabs.SaveableStateProvider(shown) {
+                    when (shown) {
+                        TAB_TASKS -> TasksScreen(data, now, nav)
+                        TAB_REVIEW -> ReviewScreen(data, now, 0, nav, asTab = true)
+                        else -> HomeScreen(
+                            data,
+                            now,
+                            nav,
+                            requestedStart = startGoalId,
+                            onRequestedStartShown = { startGoalId = null },
+                            onOpenReview = { tab = TAB_REVIEW },
+                        )
+                    }
                 }
             }
         }
+        // The list fades out under the dock.
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, canvas.copy(alpha = 0.94f), canvas)))
+                .navigationBarsPadding()
+                .height(84.dp),
+        )
+        NavDock(
+            selected = tab,
+            onSelect = { tab = it },
+            tasksBadge = dueNow,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp),
+        )
+    }
+}
+
+/** Floating at the bottom: the open tab grows into a filled pill. */
+@Composable
+private fun NavDock(selected: Int, onSelect: (Int) -> Unit, tasksBadge: Int, modifier: Modifier = Modifier) {
+    val c = Hg.colors
+    Row(
+        modifier
+            .shadow(20.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black.copy(alpha = 0.6f))
+            .clip(CircleShape)
+            .background(c.raised)
+            .border(1.dp, c.hairline, CircleShape)
+            .padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        DockItem("Week", HgIcons.Hourglass, selected == TAB_WEEK) { onSelect(TAB_WEEK) }
+        DockItem("Tasks", HgIcons.Checklist, selected == TAB_TASKS, badge = tasksBadge) { onSelect(TAB_TASKS) }
+        DockItem("Review", HgIcons.Chart, selected == TAB_REVIEW) { onSelect(TAB_REVIEW) }
+    }
+}
+
+@Composable
+private fun DockItem(label: String, icon: ImageVector, selected: Boolean, badge: Int = 0, onClick: () -> Unit) {
+    val c = Hg.colors
+    val background by animateColorAsState(if (selected) c.primary else Color.Transparent, label = "dock")
+    val content by animateColorAsState(if (selected) c.onPrimary else c.textSecondary, label = "dock text")
+    Row(
+        Modifier
+            .height(50.dp)
+            .clip(CircleShape)
+            .background(background)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = if (selected) 18.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box {
+            Icon(icon, null, Modifier.size(20.dp), tint = content)
+            if (badge > 0) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 9.dp, y = (-7).dp)
+                        .heightIn(min = 17.dp)
+                        .widthIn(min = 17.dp)
+                        .background(c.warn, CircleShape)
+                        .border(2.dp, if (selected) c.primary else c.raised, CircleShape)
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("$badge", color = OnGoalColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, style = Hg.type.bodySmall)
+                }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = Hg.type.labelMedium, color = content)
     }
 }

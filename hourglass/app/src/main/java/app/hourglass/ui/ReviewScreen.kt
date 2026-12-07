@@ -9,39 +9,47 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.hourglass.data.AppData
@@ -67,7 +75,7 @@ import app.hourglass.logic.weekOf
 import app.hourglass.logic.weekResult
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
-import app.hourglass.ui.theme.StatusColors
+import app.hourglass.ui.theme.Hg
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -152,115 +160,74 @@ private fun buildReview(data: AppData, week: Week, now: Long, zone: ZoneId): Rev
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * How a week went: the time given, each goal's result, the days, patterns, and every session.
+ * It's a tab of its own ([asTab]) and also opens on its own, with a back button, from a notification.
+ */
 @Composable
-fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav) {
+fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav, asTab: Boolean = false) {
     val context = LocalContext.current
+    val c = Hg.colors
     val zone = ZoneId.systemDefault()
+    val today = toDate(now, zone)
     val current = weekOf(now, firstDayOf(data.settings), zone)
-    var offset by remember { mutableIntStateOf(initialOffset.coerceAtMost(0)) }
+    var offset by rememberSaveable { mutableIntStateOf(initialOffset.coerceAtMost(0)) }
     val week = current.plusWeeks(offset.toLong())
     val earliestMs = listOfNotNull(data.goals.minOfOrNull { it.createdAt }, data.sessions.minOfOrNull { it.start }).minOrNull()
     val canGoBack = earliestMs != null && week.startMs > earliestMs
     val review = remember(data, week, now / MINUTE) { buildReview(data, week, now, zone) }
     var editing by remember { mutableStateOf<Session?>(null) }
+    val top = if (asTab) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 12.dp else 4.dp
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + LocalBottomInset.current + 28.dp
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Weekly review") },
-                navigationIcon = { IconButton(onClick = nav.back) { Icon(HgIcons.Back, "Back") } },
-            )
-        },
-    ) { padding ->
+    Column(Modifier.fillMaxSize().background(c.canvas)) {
+        if (!asTab) TopBar(onBack = nav.back)
         LazyColumn(
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + 32.dp,
-            ),
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = bottom),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "selector") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { offset-- }, enabled = canGoBack) { Icon(HgIcons.ChevronLeft, "Previous week") }
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            when (offset) {
-                                0 -> "This week"
-                                -1 -> "Last week"
-                                else -> "${-offset} weeks ago"
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            formatRange(week.startDate, week.lastDate),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    IconButton(onClick = { offset++ }, enabled = offset < 0) { Icon(HgIcons.ChevronRight, "Next week") }
-                }
+            item(key = "header") {
+                ReviewHeader(
+                    offset = offset,
+                    week = week,
+                    finished = review.finished,
+                    canGoBack = canGoBack,
+                    onPrevious = { offset-- },
+                    onNext = { offset++ },
+                )
             }
-            item(key = "summary") { SummaryCard(review) }
-            items(review.goals, key = { "g" + it.goal.id }) { GoalWeekCard(it) }
+            item(key = "summary") { SummaryCard(review, week, today) }
             if (review.goals.isNotEmpty()) {
+                item(key = "goals-title") { SectionHeader("Goals") }
+                items(review.goals, key = { "g" + it.goal.id }) { GoalWeekCard(it) }
                 item(key = "chart") {
-                    Card {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Hours per day", style = MaterialTheme.typography.titleSmall)
-                            Gap(12.dp)
-                            DailyChart(review.days)
-                        }
+                    HgCard {
+                        CardTitle("Hours per day")
+                        Gap(18.dp)
+                        DailyChart(review.days, today)
                     }
                 }
                 item(key = "insights") { InsightsCard(review.insights) }
                 item(key = "heatmap") {
-                    Card {
-                        Column(Modifier.padding(16.dp)) {
-                            Text("Last 16 weeks", style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Each square is a day, each column a week. Darker means more time.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Gap(12.dp)
-                            Heatmap(review.heatmap, current, toDate(now, zone))
-                        }
+                    HgCard {
+                        CardTitle("Last 16 weeks", "Each square is a day, each column a week. Brighter means more time.")
+                        Gap(16.dp)
+                        Heatmap(review.heatmap, current, today)
                     }
                 }
             }
             if (review.lifetime.isNotEmpty()) {
-                item(key = "lifetime") {
-                    Card {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("All time", style = MaterialTheme.typography.titleSmall)
-                            review.lifetime.sortedByDescending { it.second }.forEach { (goal, ms) ->
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    GoalDot(GoalPalette.color(goal.colorIndex))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(goal.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                    Text(formatDuration(ms), style = MaterialTheme.typography.titleMedium)
-                                }
-                            }
-                        }
-                    }
-                }
+                item(key = "lifetime") { LifetimeCard(review.lifetime) }
             }
             item(key = "sessions-title") {
-                Text("Sessions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                if (review.sessions.isEmpty()) {
+                Column {
+                    SectionHeader("Sessions")
                     Text(
-                        "No sessions this week.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(
-                        "Tap a session to add notes or delete it.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (review.sessions.isEmpty()) "No sessions this week." else "Tap a session to add notes or delete it.",
+                        style = Hg.type.bodySmall,
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(start = 4.dp),
                     )
                 }
             }
@@ -291,63 +258,131 @@ fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav) {
 }
 
 @Composable
-private fun SummaryCard(review: Review) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            val reached = review.goals.count { it.result == WeekResult.REACHED }
-            val title = when {
-                review.goals.isEmpty() -> "No goals this week"
-                !review.finished -> "In progress: $reached of ${review.goals.size} reached so far"
-                reached == review.goals.size -> "Every goal reached 🎉"
-                else -> "$reached of ${review.goals.size} goals reached"
-            }
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Gap(4.dp)
+private fun ReviewHeader(offset: Int, week: Week, finished: Boolean, canGoBack: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+    val c = Hg.colors
+    Column(Modifier.padding(bottom = 4.dp)) {
+        Text("WEEKLY REVIEW", style = Hg.type.overline, color = c.textSecondary)
+        Gap(6.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Total focus time: ${formatDuration(review.totalMs)}",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                when (offset) {
+                    0 -> "This week"
+                    -1 -> "Last week"
+                    else -> "${-offset} weeks ago"
+                },
+                style = Hg.type.titleLarge,
+                color = c.text,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            HgIconButton(HgIcons.ChevronLeft, "Previous week", onPrevious, enabled = canGoBack)
+            Spacer(Modifier.width(8.dp))
+            HgIconButton(HgIcons.ChevronRight, "Next week", onNext, enabled = offset < 0)
         }
+        Gap(4.dp)
+        Text(
+            formatRange(week.startDate, week.lastDate) + if (finished) "" else " · so far",
+            style = Hg.type.bodyMedium,
+            color = c.textSecondary,
+        )
+    }
+}
+
+@Composable
+private fun CardTitle(title: String, subtitle: String? = null) {
+    Text(title, style = Hg.type.titleSmall, color = Hg.colors.text, modifier = Modifier.semantics { heading() })
+    if (subtitle != null) {
+        Gap(4.dp)
+        Text(subtitle, style = Hg.type.bodySmall, color = Hg.colors.textSecondary)
+    }
+}
+
+@Composable
+private fun SummaryCard(review: Review, week: Week, today: LocalDate) {
+    val c = Hg.colors
+    val reached = review.goals.count { it.result == WeekResult.REACHED }
+    val title = when {
+        review.goals.isEmpty() -> "No goals this week"
+        !review.finished -> "In progress: $reached of ${review.goals.size} reached so far"
+        reached == review.goals.size -> "Every goal reached 🎉"
+        else -> "$reached of ${review.goals.size} goals reached"
+    }
+    val daysSoFar = week.days.count { !it.isAfter(today) }.coerceAtLeast(1)
+    val activeDays = review.days.count { it.totalMs > 0 }
+    HgCard(padding = PaddingValues(20.dp)) {
+        Text("FOCUS TIME", style = Hg.type.overline, color = c.accent)
+        Gap(8.dp)
+        Text(formatDuration(review.totalMs), style = Hg.type.displayLarge, color = c.text)
+        Gap(6.dp)
+        Text(title, style = Hg.type.bodyMedium, color = c.textSecondary)
+        Gap(18.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatTile("$reached/${review.goals.size}", "goals reached", Modifier.weight(1f))
+            StatTile(review.sessions.size.toString(), if (review.sessions.size == 1) "session" else "sessions", Modifier.weight(1f))
+            StatTile("$activeDays/$daysSoFar", "days active", Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier = Modifier) {
+    val c = Hg.colors
+    Column(
+        modifier
+            .background(c.raised, RoundedCornerShape(18.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Text(value, style = Hg.type.titleSmall, color = c.text, maxLines = 1)
+        Gap(2.dp)
+        Text(label, style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun GoalWeekCard(g: GoalWeek) {
+    val c = Hg.colors
     val color = GoalPalette.color(g.goal.colorIndex)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalDot(color)
-                Spacer(Modifier.width(8.dp))
-                Text(g.goal.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                when (g.result) {
-                    WeekResult.REACHED -> StatusChip("Reached", StatusColors.good)
-                    WeekResult.MINIMUM -> StatusChip("Minimum reached", MaterialTheme.colorScheme.primary)
-                    WeekResult.MISSED -> StatusChip("Not reached", StatusColors.warn)
-                    WeekResult.IN_PROGRESS -> StatusChip("In progress", MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    HgCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GoalTile(g.goal.emoji, g.goal.name, color, size = 42.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(g.goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Gap(2.dp)
+                Text(
+                    "${formatDuration(g.doneMs)} of ${formatDuration(g.target.targetMs)}" +
+                        (g.target.minimumMs?.let { " · minimum ${formatDuration(it)}" } ?: ""),
+                    style = Hg.type.bodySmall,
+                    color = c.textSecondary,
+                )
             }
-            Gap(8.dp)
-            Text(
-                "${formatDuration(g.doneMs)} of ${formatDuration(g.target.targetMs)}" +
-                    (g.target.minimumMs?.let { " (minimum ${formatDuration(it)})" } ?: ""),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Gap(8.dp)
-            val target = g.target.targetMs.toFloat()
-            ProgressTrack(g.doneMs / target, color, marker = g.target.minimumMs?.let { it / target })
+            Spacer(Modifier.width(8.dp))
+            when (g.result) {
+                WeekResult.REACHED -> Pill("Reached", PillTone.Good, icon = HgIcons.Check)
+                WeekResult.MINIMUM -> Pill("Minimum reached", PillTone.Sand)
+                WeekResult.MISSED -> Pill("Not reached", PillTone.Warn)
+                WeekResult.IN_PROGRESS -> Pill("In progress", PillTone.Muted)
+            }
         }
+        Gap(16.dp)
+        val target = g.target.targetMs.toFloat()
+        SandBar(g.doneMs / target, color, tick = g.target.minimumMs?.let { it / target })
     }
 }
 
+/** Each day's time as a column of sand, in its goals' colors. */
 @Composable
-private fun DailyChart(days: List<DayBar>) {
+private fun DailyChart(days: List<DayBar>, today: LocalDate) {
+    val c = Hg.colors
     val maxHours = ceil(maxOf(days.maxOf { it.totalMs }, HOUR).toDouble() / HOUR).toInt()
-    val gridColor = MaterialTheme.colorScheme.outlineVariant
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val description = days.joinToString(", ") {
+        it.date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + formatDuration(it.totalMs)
+    }
     Row(verticalAlignment = Alignment.Top) {
-        Canvas(Modifier.weight(1f).height(140.dp)) {
+        Canvas(Modifier.weight(1f).height(150.dp).semantics { contentDescription = description }) {
             val step = when {
                 maxHours <= 4 -> 1
                 maxHours <= 8 -> 2
@@ -355,41 +390,67 @@ private fun DailyChart(days: List<DayBar>) {
             }
             for (h in 0..maxHours step step) {
                 val y = size.height - size.height * h / maxHours
-                drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                drawLine(c.hairline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
             }
             val slot = size.width / 7
-            val barWidth = slot * 0.55f
+            val barWidth = minOf(slot * 0.56f, 28.dp.toPx())
+            val radius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
             days.forEachIndexed { i, day ->
                 val column = if (rtl) 6 - i else i
                 val x = column * slot + (slot - barWidth) / 2
-                var top = size.height
-                day.parts.forEach { (color, ms) ->
-                    val h = size.height * ms / (maxHours * HOUR).toFloat()
-                    drawRect(color, topLeft = Offset(x, top - h), size = Size(barWidth, h))
-                    top -= h
+                val total = size.height * day.totalMs / (maxHours * HOUR).toFloat()
+                if (total < 1f) {
+                    val dot = 4.dp.toPx()
+                    drawRoundRect(c.track, Offset(x, size.height - dot), Size(barWidth, dot), CornerRadius(dot / 2, dot / 2))
+                    return@forEachIndexed
+                }
+                val bar = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = x,
+                            top = size.height - total,
+                            right = x + barWidth,
+                            bottom = size.height,
+                            topLeftCornerRadius = radius,
+                            topRightCornerRadius = radius,
+                            bottomLeftCornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                            bottomRightCornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx()),
+                        ),
+                    )
+                }
+                clipPath(bar) {
+                    var top = size.height
+                    day.parts.forEach { (color, ms) ->
+                        val h = size.height * ms / (maxHours * HOUR).toFloat()
+                        drawRect(color, topLeft = Offset(x, top - h), size = Size(barWidth, h))
+                        top -= h
+                    }
                 }
             }
         }
         Text(
             "${maxHours}h",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 6.dp),
+            style = Hg.type.bodySmall,
+            color = c.textTertiary,
+            modifier = Modifier.padding(start = 8.dp),
         )
     }
-    Gap(6.dp)
-    Row(Modifier.padding(end = 24.dp)) {
+    Gap(8.dp)
+    Row(Modifier.padding(end = 28.dp)) {
         days.forEach { day ->
+            val isToday = day.date == today
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = Hg.type.labelMedium,
+                    color = if (isToday) c.accent else c.textSecondary,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                 )
                 Text(
                     shortHours(day.totalMs),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = Hg.type.bodySmall,
+                    color = c.textTertiary,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -401,67 +462,75 @@ private fun DailyChart(days: List<DayBar>) {
 @Composable
 private fun InsightsCard(insights: Insights) {
     val context = LocalContext.current
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Your patterns (last 4 weeks)", style = MaterialTheme.typography.titleSmall)
-            if (insights.bestStartHour == null && insights.averageSessionMs == null) {
-                Text(
-                    "After a couple of hours of sessions, you'll see when you focus best here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            insights.bestStartHour?.let { h ->
-                Text(
-                    "You do the most between ${hourText(context, h)} and ${hourText(context, (h + 2) % 24)}.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            insights.bestDay?.let { d ->
-                Text(
-                    "Your strongest day is ${d.getDisplayName(TextStyle.FULL, Locale.getDefault())}.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            insights.averageSessionMs?.let { ms ->
-                Text("Your sessions last ${formatDuration(ms)} on average.", style = MaterialTheme.typography.bodyMedium)
-            }
+    val c = Hg.colors
+    HgCard {
+        CardTitle("Your patterns", "From the last 4 weeks")
+        Gap(8.dp)
+        if (insights.bestStartHour == null && insights.averageSessionMs == null) {
+            Gap(4.dp)
+            Text(
+                "After a couple of hours of sessions, you'll see when you focus best here.",
+                style = Hg.type.bodyMedium,
+                color = c.textSecondary,
+            )
+        }
+        insights.bestStartHour?.let { h ->
+            InsightRow(HgIcons.Clock, "You do the most between ${hourText(context, h)} and ${hourText(context, (h + 2) % 24)}.")
+        }
+        insights.bestDay?.let { d ->
+            InsightRow(HgIcons.Event, "Your strongest day is ${d.getDisplayName(TextStyle.FULL, Locale.getDefault())}.")
+        }
+        insights.averageSessionMs?.let { ms ->
+            InsightRow(HgIcons.Timer, "Your sessions last ${formatDuration(ms)} on average.")
         }
     }
 }
 
 @Composable
+private fun InsightRow(icon: ImageVector, text: String) {
+    val c = Hg.colors
+    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconTile(icon, tint = c.accent, background = c.accent.copy(alpha = if (c.isDark) 0.12f else 0.14f))
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = Hg.type.bodyMedium, color = c.text)
+    }
+}
+
+@Composable
 private fun Heatmap(totals: Map<LocalDate, Long>, current: Week, today: LocalDate, weeks: Int = 16) {
-    val base = MaterialTheme.colorScheme.primary
-    val empty = MaterialTheme.colorScheme.surfaceVariant
+    val c = Hg.colors
+    val base = c.accent
+    val empty = c.raised
+    val todayRing = c.text.copy(alpha = 0.7f)
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(Modifier.fillMaxWidth().aspectRatio(weeks / 7f)) {
         val cell = size.width / weeks
-        val gap = cell * 0.18f
+        val gap = cell * 0.2f
         for (w in 0 until weeks) {
             val weekStart = current.startDate.minusWeeks((weeks - 1 - w).toLong())
             for (d in 0..6) {
                 val date = weekStart.plusDays(d.toLong())
                 if (date.isAfter(today)) continue
                 val column = if (rtl) weeks - 1 - w else w
-                drawRoundRect(
-                    heatColor(totals[date] ?: 0L, base, empty),
-                    topLeft = Offset(column * cell + gap / 2, d * cell + gap / 2),
-                    size = Size(cell - gap, cell - gap),
-                    cornerRadius = CornerRadius(cell * 0.2f, cell * 0.2f),
-                )
+                val topLeft = Offset(column * cell + gap / 2, d * cell + gap / 2)
+                val square = Size(cell - gap, cell - gap)
+                val corner = CornerRadius(cell * 0.24f, cell * 0.24f)
+                drawRoundRect(heatColor(totals[date] ?: 0L, base, empty), topLeft = topLeft, size = square, cornerRadius = corner)
+                if (date == today) {
+                    drawRoundRect(todayRing, topLeft = topLeft, size = square, cornerRadius = corner, style = Stroke(1.5.dp.toPx()))
+                }
             }
         }
     }
-    Gap(8.dp)
+    Gap(12.dp)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Less", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Less", style = Hg.type.bodySmall, color = c.textTertiary)
         listOf(0L, 30 * MINUTE, 90 * MINUTE, 150 * MINUTE, 4 * HOUR).forEach { ms ->
             Spacer(Modifier.width(4.dp))
             Box(Modifier.size(12.dp).background(heatColor(ms, base, empty), RoundedCornerShape(3.dp)))
         }
-        Spacer(Modifier.width(4.dp))
-        Text("More (3h+ a day)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(6.dp))
+        Text("More (3h+ a day)", style = Hg.type.bodySmall, color = c.textTertiary)
     }
 }
 
@@ -474,42 +543,73 @@ private fun heatColor(ms: Long, base: Color, empty: Color): Color = when {
 }
 
 @Composable
-private fun SessionRow(session: Session, goal: Goal?, zone: ZoneId, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(12.dp)) {
-            Box(Modifier.padding(top = 5.dp)) {
-                GoalDot(goal?.let { GoalPalette.color(it.colorIndex) } ?: MaterialTheme.colorScheme.outline)
+private fun LifetimeCard(lifetime: List<Pair<Goal, Long>>) {
+    val c = Hg.colors
+    val sorted = lifetime.sortedByDescending { it.second }
+    val most = sorted.first().second.toFloat()
+    HgCard {
+        CardTitle("All time")
+        sorted.forEach { (goal, ms) ->
+            Gap(14.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoalDot(GoalPalette.color(goal.colorIndex))
+                Spacer(Modifier.width(10.dp))
+                Text(goal.name, style = Hg.type.bodyLarge, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(formatDuration(ms), style = Hg.type.labelLarge, color = c.text)
             }
-            Spacer(Modifier.width(10.dp))
+            Gap(8.dp)
+            SandBar(ms / most, GoalPalette.color(goal.colorIndex), height = 6.dp)
+        }
+    }
+}
+
+@Composable
+private fun SessionRow(session: Session, goal: Goal?, zone: ZoneId, onClick: () -> Unit) {
+    val c = Hg.colors
+    HgCard(onClick = onClick, shape = RoundedCornerShape(22.dp), padding = PaddingValues(14.dp)) {
+        Row {
+            if (goal != null) {
+                GoalTile(goal.emoji, goal.name, GoalPalette.color(goal.colorIndex), size = 38.dp)
+            } else {
+                Box(Modifier.size(38.dp).background(c.raised, RoundedCornerShape(13.dp)))
+            }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    "${goal?.name ?: "Deleted goal"} · ${formatDuration(session.totalMs)}",
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        goal?.name ?: "Deleted goal",
+                        style = Hg.type.labelLarge,
+                        color = c.text,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(formatDuration(session.totalMs), style = Hg.type.labelLarge, color = c.text)
+                }
+                Gap(2.dp)
                 val day = formatWeekdayDate(toDate(session.start, zone))
                 Text(
-                    if (session.manual) "$day · logged by hand"
-                    else "$day · ${timeOfDay(session.start)} – ${timeOfDay(session.end)}" +
-                        if (session.segments.size > 1) " · ${plural(session.segments.size - 1, "break")}" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (session.manual) {
+                        "$day · added by hand"
+                    } else {
+                        "$day · ${timeOfDay(session.start)} – ${timeOfDay(session.end)}" +
+                            if (session.segments.size > 1) " · ${plural(session.segments.size - 1, "break")}" else ""
+                    },
+                    style = Hg.type.bodySmall,
+                    color = c.textSecondary,
                 )
                 if (session.did.isNotBlank()) {
-                    Gap(4.dp)
-                    Text(session.did, style = MaterialTheme.typography.bodyMedium, maxLines = 3)
+                    Gap(8.dp)
+                    Text(session.did, style = Hg.type.bodyMedium, color = c.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
                 if (session.next.isNotBlank()) {
-                    Text(
-                        "Next: ${session.next}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                    )
+                    Gap(4.dp)
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(HgIcons.ArrowUpRight, null, Modifier.padding(top = 1.dp).size(14.dp), tint = c.accent)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Next: ${session.next}", style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

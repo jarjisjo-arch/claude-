@@ -13,6 +13,9 @@ class FocusRules(
     val plannedEndAt: Long?,
     /** The session is locked: nothing opens again before [plannedEndAt]. */
     val locked: Boolean = false,
+    /** For the block screen: the goal's color, and how long the session was planned to last. */
+    val colorIndex: Int? = null,
+    val plannedMs: Long? = null,
 ) {
     fun blocks(pkg: String): Boolean {
         if (pkg in essentials) return false
@@ -40,6 +43,8 @@ class FocusRules(
                 goal.name,
                 active.plannedEndAt(),
                 locked = active.lock != null,
+                colorIndex = goal.colorIndex,
+                plannedMs = active.plannedMs,
             )
         }
     }

@@ -243,6 +243,8 @@ class ScreenshotTest {
             stillBlocked = true,
             onHome = {},
             onOpenHourglass = {},
+            goalColorIndex = 0,
+            plannedMs = HOUR,
         )
     }
 
@@ -305,6 +307,8 @@ class ScreenshotTest {
             stillBlocked = true,
             onHome = {},
             onOpenHourglass = {},
+            goalColorIndex = 1,
+            plannedMs = 15 * MINUTE,
         )
     }
 

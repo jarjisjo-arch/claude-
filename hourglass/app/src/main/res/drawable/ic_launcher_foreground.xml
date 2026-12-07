@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Hourglass shape from Material Icons (Apache 2.0), centred in the 108dp adaptive icon canvas. -->
+<!-- Hourglass's own glass (the same shape as the app's Glass), half run through. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="2"
-        android:scaleY="2"
-        android:translateX="30"
-        android:translateY="30">
-        <path
-            android:fillColor="#F6C25B"
-            android:pathData="M18,22l-0.01,-6L14,12l3.99,-4.01L18,2H6v6l4,4l-4,3.99V22H18zM8,7.5V4h8v3.5l-4,4L8,7.5z" />
+    <group android:scaleX="0.17" android:scaleY="0.17" android:translateX="37.5" android:translateY="29.25">
+        <path android:fillColor="#0AFFFFFF" android:pathData="M32,18 L168,18 C178,88 110,114 106,150 C110,186 178,212 168,282 L32,282 C22,212 90,186 94,150 C90,114 22,88 32,18 Z" />
+        <path android:fillColor="#FFF4B65C" android:pathData="M53.68,86.2 Q100,104.2 146.32,86.2 L146.14,86.49 L144.37,89.13 L142.56,91.72 L140.73,94.26 L138.87,96.75 L136.99,99.2 L135.11,101.6 L133.22,103.97 L131.34,106.3 L129.46,108.6 L127.61,110.87 L125.78,113.11 L123.99,115.33 L122.23,117.53 L120.53,119.71 L118.87,121.88 L117.28,124.03 L115.75,126.18 L114.31,128.31 L112.94,130.45 L111.66,132.58 L110.48,134.72 L109.4,136.86 L108.44,139.01 L107.59,141.18 L106.87,143.35 L106.28,145.55 L105.83,147.76 L105.52,150 L94.48,150 L94.17,147.76 L93.72,145.55 L93.13,143.35 L92.41,141.18 L91.56,139.01 L90.6,136.86 L89.52,134.72 L88.34,132.58 L87.06,130.45 L85.69,128.31 L84.25,126.18 L82.72,124.03 L81.13,121.88 L79.47,119.71 L77.77,117.53 L76.01,115.33 L74.22,113.11 L72.39,110.87 L70.54,108.6 L68.66,106.3 L66.78,103.97 L64.89,101.6 L63.01,99.2 L61.13,96.75 L59.27,94.26 L57.44,91.72 L55.63,89.13 L53.86,86.49 Z" />
+        <path android:fillColor="#FFF4B65C" android:pathData="M42.89,234.45 Q100,198.45 157.11,234.45 L158.05,236.91 L159.15,240.16 L160.15,243.49 L161.03,246.91 L161.78,250.42 L162.41,254.01 L162.9,257.71 L163.25,261.5 L163.44,265.39 L163.48,269.38 L163.35,273.48 L163.04,277.68 L162.9,279 L37.1,279 L36.96,277.68 L36.65,273.48 L36.52,269.38 L36.56,265.39 L36.75,261.5 L37.1,257.71 L37.59,254.01 L38.22,250.42 L38.97,246.91 L39.85,243.49 L40.85,240.16 L41.95,236.91 Z" />
+        <path android:strokeColor="#E6F4B65C" android:strokeWidth="4" android:strokeLineCap="round" android:pathData="M100,146 L100,216.45" />
+        <path android:strokeColor="#38FFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M42,40 C40,82 60,98 78,120" />
+        <path android:strokeColor="#24FFFFFF" android:strokeWidth="3.5" android:strokeLineCap="round" android:pathData="M76,184 C56,206 38,216 42,260" />
+        <path android:strokeColor="#66F6F1E9" android:strokeWidth="6" android:strokeLineJoin="round" android:pathData="M32,18 L168,18 C178,88 110,114 106,150 C110,186 178,212 168,282 L32,282 C22,212 90,186 94,150 C90,114 22,88 32,18 Z" />
+        <path android:fillColor="#F2F6F1E9" android:pathData="M24,6 H176 A6,6 0 0 1 182,12 V12 A6,6 0 0 1 176,18 H24 A6,6 0 0 1 18,12 V12 A6,6 0 0 1 24,6 Z M24,282 H176 A6,6 0 0 1 182,288 V288 A6,6 0 0 1 176,294 H24 A6,6 0 0 1 18,288 V288 A6,6 0 0 1 24,282 Z" />
     </group>
 </vector>

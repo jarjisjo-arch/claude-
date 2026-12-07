@@ -13,27 +13,36 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hourglass.logic.formatClock
+import app.hourglass.ui.ButtonSize
+import app.hourglass.ui.ButtonStyle
+import app.hourglass.ui.FixedDigits
+import app.hourglass.ui.Gap
+import app.hourglass.ui.Glass
+import app.hourglass.ui.GlassState
+import app.hourglass.ui.HgButton
 import app.hourglass.ui.HgIcons
 import app.hourglass.ui.MainActivity
+import app.hourglass.ui.Pill
+import app.hourglass.ui.PillTone
 import app.hourglass.ui.rememberNow
+import app.hourglass.ui.theme.GoalPalette
+import app.hourglass.ui.theme.Hg
 import app.hourglass.ui.theme.HourglassTheme
 
 /** Shown instead of an app that's blocked during a focus session. */
@@ -64,6 +73,8 @@ class BlockActivity : ComponentActivity() {
                     stillBlocked = pkg != null && rules?.blocks(pkg) == true,
                     onHome = ::goHome,
                     onOpenHourglass = ::openHourglass,
+                    goalColorIndex = rules?.colorIndex,
+                    plannedMs = rules?.plannedMs,
                 )
             }
         }
@@ -100,7 +111,11 @@ class BlockActivity : ComponentActivity() {
     }
 }
 
-@androidx.compose.runtime.Composable
+/**
+ * The "you're focusing" screen: the session's hourglass with its sand running, how long until
+ * the app opens again, and a way out to the home screen.
+ */
+@Composable
 internal fun BlockScreen(
     appName: String,
     goalName: String?,
@@ -109,43 +124,75 @@ internal fun BlockScreen(
     stillBlocked: Boolean,
     onHome: () -> Unit,
     onOpenHourglass: () -> Unit,
+    goalColorIndex: Int? = null,
+    plannedMs: Long? = null,
 ) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    val c = Hg.colors
+    val color = goalColorIndex?.let { GoalPalette.color(it) } ?: c.accent
+    val timeLeft = timeLeftMs?.takeIf { stillBlocked && goalName != null && it > 0 }
+    val left = if (timeLeft != null && plannedMs != null && plannedMs > 0) (timeLeft.toFloat() / plannedMs).coerceIn(0f, 1f) else 0.6f
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(c.canvas)
+            .background(Brush.verticalGradient(0f to color.copy(alpha = if (c.isDark) 0.14f else 0.16f), 0.6f to Color.Transparent)),
+    ) {
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(32.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 28.dp, vertical = 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.size(96.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(HgIcons.Lock, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            when {
+                !stillBlocked -> Pill("Session paused or over", PillTone.Muted)
+                locked -> Pill("Locked session", PillTone.Sand, icon = HgIcons.Lock)
+                else -> Pill("Focusing", PillTone.Good, dot = true)
+            }
+            Gap(24.dp)
+            Glass(
+                left = left,
+                color = color,
+                state = when {
+                    !stillBlocked -> GlassState.PAUSED
+                    locked -> GlassState.LOCKED
+                    else -> GlassState.RUNNING
+                },
+                modifier = Modifier.height(200.dp),
+            )
+            Gap(24.dp)
+            if (timeLeft != null) {
+                FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.displayLarge, color = c.text)
+                Text(
+                    if (locked) "until $appName opens again" else "left in this session",
+                    style = Hg.type.bodyMedium,
+                    color = c.textSecondary,
+                )
+                Gap(20.dp)
             }
             Text(
                 if (stillBlocked) "$appName is blocked" else "$appName is open again",
-                style = MaterialTheme.typography.headlineSmall,
+                style = Hg.type.titleMedium,
+                color = c.text,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 24.dp),
             )
+            Gap(10.dp)
             Text(
                 when {
                     !stillBlocked -> "Your focus session ended or is paused."
                     goalName == null -> "You're in a focus session."
-                    locked && timeLeftMs != null && timeLeftMs > 0 ->
-                        "You're focusing on $goalName, and this session is locked. $appName opens again in " +
-                            "${formatClock(timeLeftMs, roundUp = true)}."
-                    timeLeftMs != null && timeLeftMs > 0 ->
-                        "You're focusing on $goalName. ${formatClock(timeLeftMs, roundUp = true)} left in this session."
+                    locked && timeLeft != null ->
+                        "You're focusing on $goalName, and this session is locked. $appName opens again when the time is up."
+                    timeLeft != null -> "You're focusing on $goalName. Back to it?"
                     else -> "You're focusing on $goalName. It opens again when you pause or stop the session."
                 },
-                style = MaterialTheme.typography.bodyLarge,
+                style = Hg.type.bodyLarge,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 12.dp),
+                color = c.textSecondary,
+                modifier = Modifier.widthIn(max = 360.dp),
             )
-            Button(onClick = onHome, modifier = Modifier.fillMaxWidth().padding(top = 32.dp)) { Text("Go to home screen") }
-            TextButton(onClick = onOpenHourglass, modifier = Modifier.padding(top = 8.dp)) { Text("Open Hourglass") }
+            Gap(32.dp)
+            HgButton("Go to home screen", onClick = onHome, icon = HgIcons.Phone, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp))
+            Gap(8.dp)
+            HgButton("Open Hourglass", onClick = onOpenHourglass, style = ButtonStyle.Ghost, size = ButtonSize.M, icon = HgIcons.Hourglass)
         }
     }
 }
