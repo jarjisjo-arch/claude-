@@ -31,8 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
 import app.hourglass.focus.PermissionState
@@ -57,7 +59,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
     // While a locked session runs, nothing here can undo the focus settings it started with.
     val lockedSession = data.active?.takeIf { it.isLocked(now) }
     val lockedFocus = lockedSession?.lock?.focus
-    val lockedUntil = lockedSession?.plannedEndAt()?.let { timeOfDay(it) } ?: "its time is up"
+    val lockedUntil = lockedSession?.plannedEndAt()?.let { timeOfDay(it) } ?: stringResource(R.string.its_time_is_up)
     var pickNudgeTime by rememberSaveable { mutableStateOf(false) }
     var confirmTurnOff by rememberSaveable { mutableStateOf(false) }
     val resumeTick = rememberResumeTick()
@@ -86,17 +88,37 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                 .padding(horizontal = 20.dp)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
         ) {
-            ScreenTitle("Settings")
+            ScreenTitle(stringResource(R.string.settings))
 
-            SectionHeader("Week")
+            SectionHeader(stringResource(R.string.language))
             CardGroup {
                 Column(Modifier.padding(16.dp)) {
-                    Text("My week starts on", style = Hg.type.labelLarge, color = c.text)
+                    val activity = context.findActivity()
+                    var language by remember { mutableStateOf(AppLanguage.current(context)) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        (listOf("" to stringResource(R.string.phone_language)) + AppLanguage.choices).forEach { (tag, name) ->
+                            HgChip(
+                                name,
+                                selected = language == tag,
+                                onClick = {
+                                    language = tag
+                                    activity?.let { AppLanguage.set(it, tag) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            SectionHeader(stringResource(R.string.week_section))
+            CardGroup {
+                Column(Modifier.padding(16.dp)) {
+                    Text(stringResource(R.string.week_starts_on), style = Hg.type.labelLarge, color = c.text)
                     Gap(12.dp)
                     val phoneDefault = WeekFields.of(Locale.getDefault()).firstDayOfWeek
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         HgChip(
-                            "Phone default (${dayName(phoneDefault)})",
+                            stringResource(R.string.phone_default_x, dayName(phoneDefault)),
                             selected = settings.weekStart == 0,
                             onClick = { SessionController.updateSettings(context) { it.copy(weekStart = 0) } },
                         )
@@ -110,27 +132,27 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                     }
                     Gap(12.dp)
                     Text(
-                        "Weekly goals reset at midnight at the start of ${dayName(firstDayOf(settings))}.",
+                        stringResource(R.string.goals_reset_at, dayName(firstDayOf(settings))),
                         style = Hg.type.bodySmall,
                         color = c.textSecondary,
                     )
                 }
                 RowDivider()
                 ListRow(
-                    title = "Your hours",
-                    subtitle = settings.freeTime?.let { "${formatDuration(it.weekTotalMinutes * MINUTE)} free a week" } ?: "Set your free time and plan each day",
+                    title = stringResource(R.string.your_hours),
+                    subtitle = settings.freeTime?.let { stringResource(R.string.x_free_a_week, formatDuration(it.weekTotalMinutes * MINUTE)) }
+                        ?: stringResource(R.string.set_free_time_and_plan),
                     icon = HgIcons.Hourglass,
                     onClick = { nav.plan() },
                     trailing = { Icon(HgIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.textTertiary) },
                 )
             }
 
-            SectionHeader("Weekly nudges")
+            SectionHeader(stringResource(R.string.weekly_nudges))
             CardGroup {
                 SwitchRow(
-                    title = "Nudge me when I fall behind",
-                    subtitle = "From the third day of the week, plus last week's results when a new week starts. " +
-                        "Reminders to start a goal are set on each goal.",
+                    title = stringResource(R.string.nudge_when_behind),
+                    subtitle = stringResource(R.string.nudge_when_behind_text),
                     icon = HgIcons.Bell,
                     checked = settings.remindersEnabled,
                     onChange = { on -> SessionController.updateSettings(context) { it.copy(remindersEnabled = on) } },
@@ -138,7 +160,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                 if (settings.remindersEnabled) {
                     RowDivider()
                     ListRow(
-                        title = "Nudge time",
+                        title = stringResource(R.string.nudge_time),
                         icon = HgIcons.Clock,
                         onClick = { pickNudgeTime = true },
                         trailing = {
@@ -151,7 +173,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
             if (pickNudgeTime) {
                 TimePickerDialog(
                     minuteOfDay = settings.reminderMinute,
-                    title = "Nudge me at",
+                    title = stringResource(R.string.nudge_me_at),
                     onPick = { minute ->
                         SessionController.updateSettings(context) { it.copy(reminderMinute = minute) }
                         pickNudgeTime = false
@@ -161,30 +183,33 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
             }
 
             val goalsBlockingApps = data.goals.count { it.focus.appMode != AppMode.OFF }
-            SectionHeader("Focus mode")
+            SectionHeader(stringResource(R.string.focus_mode))
             CardGroup {
                 // Only when a goal blocks apps: no nudge to give access that nothing uses.
                 if (goalsBlockingApps > 0) {
-                    PermissionRow(HgIcons.Apps, "App blocking", null, perms.appBlocking, "Set up") { nav.focusSetup() }
+                    PermissionRow(HgIcons.Apps, stringResource(R.string.app_blocking), null, perms.appBlocking, stringResource(R.string.set_up)) { nav.focusSetup() }
                     RowDivider()
                 }
-                PermissionRow(HgIcons.Quiet, "Quiet mode", "Do Not Disturb access", perms.quietMode, "Set up") { nav.focusSetup() }
+                PermissionRow(HgIcons.Quiet, stringResource(R.string.quiet_mode), stringResource(R.string.dnd_access), perms.quietMode, stringResource(R.string.set_up)) { nav.focusSetup() }
                 RowDivider()
-                PermissionRow(HgIcons.Bell, "Notifications", null, perms.notifications, "Turn on", enableNotifications)
+                PermissionRow(HgIcons.Bell, stringResource(R.string.notifications), null, perms.notifications, stringResource(R.string.turn_on), enableNotifications)
                 RowDivider()
                 Column(Modifier.padding(16.dp)) {
                     Text(
-                        if (lockedFocus?.quiet == true) "Your locked session keeps quiet mode on until $lockedUntil."
-                        else "Only needed if quiet mode ever stays on after a session.",
+                        if (lockedFocus?.quiet == true) {
+                            stringResource(R.string.locked_keeps_quiet, lockedUntil)
+                        } else {
+                            stringResource(R.string.quiet_off_hint)
+                        },
                         style = Hg.type.bodySmall,
                         color = c.textSecondary,
                     )
                     Gap(12.dp)
                     HgButton(
-                        "Turn quiet mode off now",
+                        stringResource(R.string.turn_quiet_off_now),
                         onClick = {
                             QuietMode.deactivate(context)
-                            Toast.makeText(context, "Quiet mode is off", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, context.getString(R.string.quiet_mode_is_off), Toast.LENGTH_SHORT).show()
                         },
                         enabled = lockedFocus?.quiet != true,
                         style = ButtonStyle.Secondary,
@@ -195,24 +220,23 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
             }
 
             if (goalsBlockingApps > 0 || perms.usageAccess || perms.overlay) {
-                SectionHeader("App blocking")
+                SectionHeader(stringResource(R.string.app_blocking))
                 CardGroup {
                     Column(Modifier.padding(16.dp)) {
                         Text(
-                            "Only while a session that blocks apps is running, Hourglass checks which app is open, " +
-                                "looking back 15 minutes at most. It doesn't keep that list or see what's on your screen.",
+                            stringResource(R.string.app_blocking_privacy),
                             style = Hg.type.bodyMedium,
                             color = c.textSecondary,
                         )
                         if (lockedFocus?.blocksApps == true) {
                             Gap(14.dp)
-                            HgButton("Turn off app blocking", onClick = {}, enabled = false, style = ButtonStyle.Danger, size = ButtonSize.M, icon = HgIcons.Ban)
+                            HgButton(stringResource(R.string.turn_off_app_blocking), onClick = {}, enabled = false, style = ButtonStyle.Danger, size = ButtonSize.M, icon = HgIcons.Ban)
                             Gap(10.dp)
                             Row(verticalAlignment = Alignment.Top) {
                                 Icon(HgIcons.Lock, null, Modifier.padding(top = 1.dp).size(16.dp), tint = c.accent)
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "Your locked session blocks apps until $lockedUntil. You can turn app blocking off after that.",
+                                    stringResource(R.string.locked_blocks_apps, lockedUntil),
                                     style = Hg.type.bodySmall,
                                     color = c.textSecondary,
                                 )
@@ -220,7 +244,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                         } else if (goalsBlockingApps > 0) {
                             Gap(14.dp)
                             HgButton(
-                                "Turn off app blocking",
+                                stringResource(R.string.turn_off_app_blocking),
                                 onClick = { confirmTurnOff = true },
                                 style = ButtonStyle.Danger,
                                 size = ButtonSize.M,
@@ -229,8 +253,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                         } else {
                             Gap(10.dp)
                             Text(
-                                "App blocking is off in all your goals. To also take back Hourglass's access, switch " +
-                                    "Hourglass off on these two pages:",
+                                stringResource(R.string.app_blocking_off_take_back),
                                 style = Hg.type.bodyMedium,
                                 color = c.text,
                             )
@@ -238,25 +261,20 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                     }
                     if (lockedFocus?.blocksApps != true && goalsBlockingApps == 0) {
                         RowDivider()
-                        AccessRow("Usage access", perms.usageAccess) { Permissions.openUsageAccess(context) }
+                        AccessRow(stringResource(R.string.usage_access), perms.usageAccess) { Permissions.openUsageAccess(context) }
                         RowDivider()
-                        AccessRow("Display over other apps", perms.overlay) { Permissions.openOverlaySettings(context) }
+                        AccessRow(stringResource(R.string.display_over_apps), perms.overlay) { Permissions.openOverlaySettings(context) }
                     }
                 }
             }
             if (confirmTurnOff) {
-                val nextSteps = if (perms.usageAccess || perms.overlay) {
-                    " Next, switch Hourglass off on two phone pages to take back its access: Usage access, then " +
-                        "Display over other apps."
-                } else {
-                    ""
-                }
+                val nextSteps = perms.usageAccess || perms.overlay
                 HgDialog(
                     onDismiss = { confirmTurnOff = false },
-                    title = "Turn off app blocking?",
+                    title = stringResource(R.string.turn_off_app_blocking_q),
                     icon = HgIcons.Ban,
                     danger = true,
-                    confirmLabel = "Turn off",
+                    confirmLabel = stringResource(R.string.turn_off),
                     onConfirm = {
                         confirmTurnOff = false
                         SessionController.turnOffAppBlocking(context)
@@ -267,26 +285,23 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                     },
                     text = {
                         Text(
-                            "No goal will block apps any more, starting now.$nextSteps You can set it up again " +
-                                "any time in a goal's focus settings.",
+                            stringResource(if (nextSteps) R.string.turn_off_blocking_text_steps else R.string.turn_off_blocking_text),
                             style = Hg.type.bodyMedium,
                         )
                     },
                 )
             }
 
-            SectionHeader("Privacy")
+            SectionHeader(stringResource(R.string.privacy))
             CardGroup {
                 PrivacyRow(
                     HgIcons.Lock,
-                    "Your goals, notes and tasks are stored only on this phone, encrypted with a key that never " +
-                        "leaves it. They aren't in your phone's backup, so if you uninstall Hourglass or lose the " +
-                        "phone, they're gone.",
+                    stringResource(R.string.privacy_stored),
                 )
                 RowDivider()
                 PrivacyRow(
                     HgIcons.Shield,
-                    "Hourglass has no internet access, so nothing you enter can leave your phone through the app.",
+                    stringResource(R.string.privacy_no_internet),
                 )
             }
 
@@ -297,7 +312,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                 Text("Hourglass ${version ?: ""}".trim(), style = Hg.type.labelMedium, color = c.textSecondary)
                 Gap(4.dp)
                 Text(
-                    "Set in Fraunces and Manrope, under the SIL Open Font License.",
+                    stringResource(R.string.font_credit),
                     style = Hg.type.bodySmall,
                     color = c.textTertiary,
                     textAlign = TextAlign.Center,
@@ -322,7 +337,7 @@ private fun PermissionRow(
         icon = icon,
         trailing = {
             if (granted) {
-                Pill("On", PillTone.Good, icon = HgIcons.Check)
+                Pill(stringResource(R.string.on), PillTone.Good, icon = HgIcons.Check)
             } else {
                 HgButton(actionLabel, onAction, size = ButtonSize.S)
             }
@@ -335,12 +350,12 @@ private fun PermissionRow(
 private fun AccessRow(title: String, granted: Boolean, onOpen: () -> Unit) {
     ListRow(
         title = title,
-        subtitle = if (granted) "Hourglass still has this" else null,
+        subtitle = if (granted) stringResource(R.string.still_has_this) else null,
         trailing = {
             if (granted) {
-                HgButton("Switch off", onOpen, style = ButtonStyle.Secondary, size = ButtonSize.S)
+                HgButton(stringResource(R.string.switch_off), onOpen, style = ButtonStyle.Secondary, size = ButtonSize.S)
             } else {
-                Pill("Off", PillTone.Good, icon = HgIcons.Check)
+                Pill(stringResource(R.string.off), PillTone.Good, icon = HgIcons.Check)
             }
         },
     )

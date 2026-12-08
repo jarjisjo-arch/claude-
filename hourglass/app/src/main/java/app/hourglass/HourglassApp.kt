@@ -1,23 +1,33 @@
 package app.hourglass
 
 import android.app.Application
+import android.content.res.Configuration
 import app.hourglass.data.AesGcmCodec
 import app.hourglass.data.DataCodec
 import app.hourglass.data.KeystoreDataKey
 import app.hourglass.data.Repository
 import app.hourglass.session.Alarms
 import app.hourglass.session.Notifier
+import app.hourglass.ui.AppLanguage
 import java.io.File
 
 open class HourglassApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        AppLanguage.applyToApp(this)
         // Channels first: opening the data can already need to tell you about a problem.
         Notifier.createChannels(this)
         Graph.init(this)
         Alarms.scheduleDaily(this, Graph.repo.data.settings)
         Alarms.scheduleReminders(this, Graph.repo.data)
         Alarms.scheduleTaskReminders(this, Graph.repo.data)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppLanguage.applyToApp(this)
+        // Notification channel names follow the app's language.
+        Notifier.createChannels(this)
     }
 
     /**

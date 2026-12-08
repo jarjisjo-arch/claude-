@@ -1,5 +1,6 @@
 package app.hourglass.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -40,6 +41,11 @@ class MainActivity : ComponentActivity() {
 
     /** Set when a reminder's Start asks for a goal's start screen (for a session that starts locked). */
     private var startRequest by mutableStateOf<StartRequest?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppLanguage.applyTo(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

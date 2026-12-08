@@ -1,5 +1,8 @@
 package app.hourglass.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.compose.animation.animateColorAsState
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,6 +60,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import app.hourglass.R
 import app.hourglass.ui.theme.Hg
 import kotlinx.coroutines.delay
 import java.time.DayOfWeek
@@ -63,6 +68,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DecimalStyle
 import java.time.format.TextStyle
 import java.util.Date
 import java.util.Locale
@@ -92,6 +98,13 @@ fun rememberResumeTick(): Int {
     return tick
 }
 
+/** The screen a Compose context belongs to, if any. */
+tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 /** The app's resources in the current language, for text built outside of a composable. */
 @Composable
 @ReadOnlyComposable
@@ -113,10 +126,14 @@ val LocalBottomInset = staticCompositionLocalOf { 0.dp }
 
 // ---- Date and time text ----------------------------------------------------------------------
 
-// Built on each call so a language change on the phone shows up straight away.
-fun formatDayMonth(date: LocalDate): String = date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
-fun formatWeekdayDate(date: LocalDate): String =
-    date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+// Built on each call so a language change shows up straight away. Digits follow the language too.
+private fun dateFormat(pattern: String): DateTimeFormatter {
+    val locale = Locale.getDefault()
+    return DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale))
+}
+
+fun formatDayMonth(date: LocalDate): String = date.format(dateFormat("d MMM"))
+fun formatWeekdayDate(date: LocalDate): String = date.format(dateFormat("EEE d MMM"))
 fun formatRange(start: LocalDate, end: LocalDate): String = "${formatDayMonth(start)} – ${formatDayMonth(end)}"
 
 @Composable
@@ -126,12 +143,6 @@ fun timeOfDay(ms: Long): String {
 }
 
 // ---- Notification permission -----------------------------------------------------------------
-
-private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
-    is android.app.Activity -> this
-    is android.content.ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 /**
  * Returns an action that turns notifications on: Android's own permission question where it can
@@ -213,8 +224,8 @@ fun DurationFields(totalMinutes: Int, onChange: (Int) -> Unit, maxHours: Int = 1
     val hours = totalMinutes / 60
     val minutes = totalMinutes % 60
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        NumberField(hours, { onChange(it * 60 + minutes) }, "hours", maxHours, Modifier.weight(1f))
-        NumberField(minutes, { onChange(hours * 60 + it) }, "minutes", 59, Modifier.weight(1f))
+        NumberField(hours, { onChange(it * 60 + minutes) }, stringResource(R.string.hours_label), maxHours, Modifier.weight(1f))
+        NumberField(minutes, { onChange(hours * 60 + it) }, stringResource(R.string.minutes_label), 59, Modifier.weight(1f))
     }
 }
 
@@ -223,6 +234,8 @@ fun DurationFields(totalMinutes: Int, onChange: (Int) -> Unit, maxHours: Int = 1
 fun DaysPicker(days: List<Int>, firstDay: DayOfWeek, onChange: (List<Int>) -> Unit) {
     val c = Hg.colors
     val locale = Locale.getDefault()
+    val onText = stringResource(R.string.day_on)
+    val offText = stringResource(R.string.day_off)
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
         (0L until 7L).map { firstDay.plus(it) }.forEach { day ->
             val on = day.value in days
@@ -234,7 +247,7 @@ fun DaysPicker(days: List<Int>, firstDay: DayOfWeek, onChange: (List<Int>) -> Un
                     .clip(CircleShape)
                     .background(background)
                     .clickable { onChange(if (on) days - day.value else (days + day.value).sorted()) }
-                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) + if (on) ", on" else ", off" },
+                    .semantics { contentDescription = day.getDisplayName(TextStyle.FULL, locale) + if (on) onText else offText },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -293,7 +306,7 @@ fun HgDatePickerDialog(
         colors = colors,
         confirmButton = {
             HgButton(
-                "OK",
+                stringResource(R.string.ok),
                 onClick = {
                     val picked = state.selectedDateMillis
                     if (picked != null) onPick(Instant.ofEpochMilli(picked).atZone(ZoneOffset.UTC).toLocalDate()) else onDismiss()
@@ -302,6 +315,6 @@ fun HgDatePickerDialog(
                 modifier = Modifier.padding(end = 12.dp, bottom = 8.dp),
             )
         },
-        dismissButton = { HgButton("Cancel", onDismiss, style = ButtonStyle.Ghost, size = ButtonSize.M) },
+        dismissButton = { HgButton(stringResource(R.string.cancel), onDismiss, style = ButtonStyle.Ghost, size = ButtonSize.M) },
     ) { DatePicker(state = state, colors = colors) }
 }

@@ -1,5 +1,6 @@
 package app.hourglass.focus
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hourglass.logic.formatClock
+import app.hourglass.ui.AppLanguage
 import app.hourglass.ui.ButtonSize
 import app.hourglass.ui.ButtonStyle
 import app.hourglass.ui.FixedDigits
@@ -50,6 +52,11 @@ import app.hourglass.ui.theme.HourglassTheme
 /** Shown instead of an app that's blocked during a focus session. */
 class BlockActivity : ComponentActivity() {
     private var blockedPkg by mutableStateOf<String?>(null)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        AppLanguage.applyTo(this, newBase)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

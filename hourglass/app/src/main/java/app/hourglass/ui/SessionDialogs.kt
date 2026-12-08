@@ -29,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
 import app.hourglass.data.Session
@@ -92,8 +94,11 @@ fun StartSessionSheet(
                     Text(goal.name, style = Hg.type.titleMedium, color = c.text)
                     Gap(2.dp)
                     Text(
-                        if (progress.pace.remainingMs > 0) "${formatDuration(progress.pace.remainingMs)} left this week"
-                        else "This week's goal is done. Extra time counts too.",
+                        if (progress.pace.remainingMs > 0) {
+                            stringResource(R.string.x_left_this_week, formatDuration(progress.pace.remainingMs))
+                        } else {
+                            stringResource(R.string.week_goal_done_extra)
+                        },
                         style = Hg.type.bodyMedium,
                         color = c.textSecondary,
                     )
@@ -111,7 +116,7 @@ fun StartSessionSheet(
                         Icon(HgIcons.Note, null, Modifier.size(14.dp), tint = c.textSecondary)
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "Last time · ${formatWeekdayDate(toDate(note.end, ZoneId.systemDefault()))}",
+                            stringResource(R.string.last_time_x, formatWeekdayDate(toDate(note.end, ZoneId.systemDefault()))),
                             style = Hg.type.bodySmall,
                             color = c.textSecondary,
                         )
@@ -122,36 +127,36 @@ fun StartSessionSheet(
                     }
                     if (note.next.isNotBlank()) {
                         Gap(6.dp)
-                        Text("Next: ${note.next}", style = Hg.type.labelLarge, color = c.text)
+                        Text(stringResource(R.string.next_step, note.next), style = Hg.type.labelLarge, color = c.text)
                     }
                 }
             }
 
             Gap(24.dp)
-            Text("How long?", style = Hg.type.titleSmall, color = c.text)
+            Text(stringResource(R.string.how_long_q), style = Hg.type.titleSmall, color = c.text)
             Gap(14.dp)
             if (noLimit) {
                 HgCard(color = c.raised, border = null, shape = RoundedCornerShape(24.dp), padding = PaddingValues(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(HgIcons.Timer, null, Modifier.size(22.dp), tint = c.accent)
                         Spacer(Modifier.width(12.dp))
-                        Text("No limit: the timer runs until you stop it.", style = Hg.type.bodyLarge, color = c.text)
+                        Text(stringResource(R.string.no_limit_text), style = Hg.type.bodyLarge, color = c.text)
                     }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                    HgIconButton(HgIcons.Remove, "5 minutes less", { minutes = (minutes - 5).coerceAtLeast(1) }, size = 52.dp)
+                    HgIconButton(HgIcons.Remove, stringResource(R.string.five_minutes_less), { minutes = (minutes - 5).coerceAtLeast(1) }, size = 52.dp)
                     Spacer(Modifier.width(16.dp))
                     NumberField(
                         value = minutes,
                         onValueChange = { minutes = it },
-                        label = "minutes",
+                        label = stringResource(R.string.minutes_label),
                         max = 600,
                         modifier = Modifier.width(140.dp),
                         big = true,
                     )
                     Spacer(Modifier.width(16.dp))
-                    HgIconButton(HgIcons.Add, "5 minutes more", { minutes = (minutes + 5).coerceAtMost(600) }, size = 52.dp)
+                    HgIconButton(HgIcons.Add, stringResource(R.string.five_minutes_more), { minutes = (minutes + 5).coerceAtMost(600) }, size = 52.dp)
                 }
             }
             Gap(16.dp)
@@ -167,7 +172,7 @@ fun StartSessionSheet(
                     )
                 }
                 HgChip(
-                    "No limit",
+                    stringResource(R.string.no_limit),
                     selected = noLimit,
                     icon = HgIcons.Timer,
                     onClick = {
@@ -187,11 +192,11 @@ fun StartSessionSheet(
                     padding = PaddingValues(0.dp),
                 ) {
                     SwitchRow(
-                        title = "Lock until the time is up",
+                        title = stringResource(R.string.lock_until_time_up),
                         subtitle = if (locked) {
-                            "No pausing or stopping before ${timeOfDay(now + plannedMs)}"
+                            stringResource(R.string.no_pausing_before, timeOfDay(now + plannedMs))
                         } else {
-                            "No pausing or stopping early, so blocked apps stay blocked"
+                            stringResource(R.string.no_pausing_early)
                         },
                         checked = locked,
                         icon = HgIcons.Lock,
@@ -205,9 +210,9 @@ fun StartSessionSheet(
             Gap(24.dp)
             HgButton(
                 when {
-                    noLimit -> "Start"
-                    locked -> "Start locked · ${formatDuration(plannedMs)}"
-                    else -> "Start ${formatDuration(plannedMs)}"
+                    noLimit -> stringResource(R.string.start)
+                    locked -> stringResource(R.string.start_locked_x, formatDuration(plannedMs))
+                    else -> stringResource(R.string.start_x, formatDuration(plannedMs))
                 },
                 onClick = { if (locked) confirmLock = true else onStart(if (noLimit) null else plannedMs, false) },
                 style = ButtonStyle.Goal,
@@ -223,16 +228,15 @@ fun StartSessionSheet(
         HgDialog(
             onDismiss = { confirmLock = false },
             icon = HgIcons.Lock,
-            title = "Lock ${formatDuration(plannedMs)} of ${goal.name}?",
-            confirmLabel = "Start locked",
+            title = stringResource(R.string.lock_x_of_y_q, formatDuration(plannedMs), goal.name),
+            confirmLabel = stringResource(R.string.start_locked),
             onConfirm = {
                 confirmLock = false
                 onStart(plannedMs, true)
             },
             text = {
                 Text(
-                    "Until ${timeOfDay(System.currentTimeMillis() + plannedMs)} you can't pause or stop this session, " +
-                        "and ${lockedWhat(goal)} Phone calls still work.",
+                    stringResource(lockedWhat(goal), timeOfDay(System.currentTimeMillis() + plannedMs)),
                     style = Hg.type.bodyMedium,
                 )
             },
@@ -240,13 +244,13 @@ fun StartSessionSheet(
     }
 }
 
-/** The end of "… you can't pause or stop this session, and …" for what the goal's focus mode does. */
-private fun lockedWhat(goal: Goal): String {
+/** "Until 18:40 you can't pause or stop this session, and …" for what the goal's focus mode does. */
+private fun lockedWhat(goal: Goal): Int {
     val focus = goal.focus
     return when {
-        focus.blocksApps && focus.quiet -> "blocked apps stay blocked and quiet mode stays on."
-        focus.blocksApps -> "blocked apps stay blocked."
-        else -> "quiet mode stays on."
+        focus.blocksApps && focus.quiet -> R.string.lock_text_apps_quiet
+        focus.blocksApps -> R.string.lock_text_apps
+        else -> R.string.lock_text_quiet
     }
 }
 
@@ -268,19 +272,19 @@ fun NoteDialog(
     var did by rememberSaveable(session.id) { mutableStateOf(session.did) }
     var next by rememberSaveable(session.id) { mutableStateOf(session.next) }
     var confirmDelete by rememberSaveable(session.id) { mutableStateOf(false) }
-    val goalName = goal?.name ?: "this goal"
+    val goalName = goal?.name ?: stringResource(R.string.this_goal)
     val typedSomething = did != session.did || next != session.next
 
     if (confirmDelete) {
         HgDialog(
             onDismiss = { confirmDelete = false },
-            title = "Delete this session?",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.delete_this_session_q),
+            confirmLabel = stringResource(R.string.delete),
             onConfirm = onDelete,
-            dismissLabel = "Keep it",
+            dismissLabel = stringResource(R.string.keep_it),
             icon = HgIcons.Delete,
             danger = true,
-            text = { Text("${formatDuration(session.totalMs)} will be taken off $goalName.", style = Hg.type.bodyMedium) },
+            text = { Text(stringResource(R.string.taken_off_x, formatDuration(session.totalMs), goalName), style = Hg.type.bodyMedium) },
         )
         return
     }
@@ -289,32 +293,32 @@ fun NoteDialog(
         onDismiss = { if (typedSomething) onSave(did, next) else onDismiss() },
         properties = DialogProperties(dismissOnClickOutside = false),
         icon = if (justFinished) HgIcons.Sparkles else HgIcons.Note,
-        title = if (justFinished) "Nice work: ${formatDuration(session.totalMs)}" else "Session notes",
-        confirmLabel = "Save",
+        title = if (justFinished) stringResource(R.string.nice_work_x, formatDuration(session.totalMs)) else stringResource(R.string.session_notes),
+        confirmLabel = stringResource(R.string.save),
         onConfirm = { onSave(did, next) },
-        dismissLabel = if (justFinished) "Skip" else "Cancel",
+        dismissLabel = stringResource(if (justFinished) R.string.skip else R.string.cancel),
         onDismissButton = onDismiss,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (weekDoneMs != null && weekTargetMs != null) {
                     Text(
-                        "$goalName this week: ${formatDuration(weekDoneMs)} of ${formatDuration(weekTargetMs)}",
+                        stringResource(R.string.x_this_week_y_of_z, goalName, formatDuration(weekDoneMs), formatDuration(weekTargetMs)),
                         style = Hg.type.bodyMedium,
                         color = Hg.colors.textSecondary,
                     )
                     Gap(14.dp)
                 }
-                HgTextField(value = did, onValueChange = { did = it.take(500) }, label = "What did you do?")
+                HgTextField(value = did, onValueChange = { did = it.take(500) }, label = stringResource(R.string.what_did_you_do))
                 Gap(10.dp)
                 HgTextField(
                     value = next,
                     onValueChange = { next = it.take(300) },
-                    label = "What's next?",
-                    supportingText = "Shown next time you start $goalName",
+                    label = stringResource(R.string.whats_next),
+                    supportingText = stringResource(R.string.shown_next_time_x, goalName),
                 )
                 Gap(6.dp)
                 LinkButton(
-                    if (justFinished) "Started by mistake? Delete it" else "Delete this session",
+                    stringResource(if (justFinished) R.string.started_by_mistake else R.string.delete_this_session),
                     onClick = { confirmDelete = true },
                     // Line the words up with the boxes above; the touch area keeps its padding.
                     modifier = Modifier.offset(x = (-8).dp),
@@ -357,8 +361,8 @@ fun ManualLogDialog(data: AppData, initialGoalId: String? = null, onDismiss: () 
         onDismiss = onDismiss,
         properties = DialogProperties(dismissOnClickOutside = false),
         icon = HgIcons.Clock,
-        title = "Add time by hand",
-        confirmLabel = "Add ${formatDuration(minutes * MINUTE)}",
+        title = stringResource(R.string.add_time_by_hand),
+        confirmLabel = stringResource(R.string.add_x, formatDuration(minutes * MINUTE)),
         confirmEnabled = goalId != null && minutes > 0,
         onConfirm = {
             goalId?.let { SessionController.logManual(context, it, date, minutes * MINUTE, did) }
@@ -367,7 +371,7 @@ fun ManualLogDialog(data: AppData, initialGoalId: String? = null, onDismiss: () 
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (data.goals.size > 1) {
-                    Text("Goal", style = Hg.type.labelLarge, color = c.text)
+                    Text(stringResource(R.string.goal_label), style = Hg.type.labelLarge, color = c.text)
                     Gap(8.dp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         data.goals.forEach { g ->
@@ -381,16 +385,16 @@ fun ManualLogDialog(data: AppData, initialGoalId: String? = null, onDismiss: () 
                         Gap(14.dp)
                     }
                 }
-                Text("How long", style = Hg.type.labelLarge, color = c.text)
+                Text(stringResource(R.string.how_long), style = Hg.type.labelLarge, color = c.text)
                 Gap(8.dp)
                 DurationFields(totalMinutes = minutes, onChange = { minutes = it }, maxHours = 16)
                 Gap(16.dp)
-                Text("When", style = Hg.type.labelLarge, color = c.text)
+                Text(stringResource(R.string.when_label), style = Hg.type.labelLarge, color = c.text)
                 Gap(8.dp)
                 HgChip(
                     when (date) {
-                        today -> "Today"
-                        today.minusDays(1) -> "Yesterday"
+                        today -> stringResource(R.string.today)
+                        today.minusDays(1) -> stringResource(R.string.yesterday)
                         else -> formatWeekdayDate(date)
                     },
                     selected = false,
@@ -398,7 +402,7 @@ fun ManualLogDialog(data: AppData, initialGoalId: String? = null, onDismiss: () 
                     onClick = { pickDate = true },
                 )
                 Gap(16.dp)
-                HgTextField(value = did, onValueChange = { did = it.take(500) }, label = "What did you do? (optional)")
+                HgTextField(value = did, onValueChange = { did = it.take(500) }, label = stringResource(R.string.what_did_you_do_optional))
             }
         },
     )
