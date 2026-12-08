@@ -311,6 +311,21 @@ class ScreenshotTest {
     @Test
     fun freeTimeSheet() = shootTopWindow("34-free-time-sheet") { PlanScreen(sample(withActive = false), now, nav) }
 
+    /** Both switches on; the last step, running in the background, still to do. */
+    @Test
+    @Config(qualifiers = "w393dp-h1100dp-xxhdpi")
+    fun focusSetupBackgroundStep() {
+        TestData.grantAppBlocking(background = false)
+        shoot("39-focus-setup") { app.hourglass.ui.FocusSetupScreen(nav) }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1100dp-night-xxhdpi")
+    fun arabicFocusSetup() {
+        TestData.grantAppBlocking(background = false)
+        shootArabic("a12-focus-setup-ar-dark") { app.hourglass.ui.FocusSetupScreen(nav) }
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun fitDialog() = shootTopWindow("35-fit-dialog-dark") {

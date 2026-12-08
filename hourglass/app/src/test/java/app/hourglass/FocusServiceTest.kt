@@ -29,6 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlarmManager
 
 /** App blocking runs only when it should, and reads as little as it can. */
 @RunWith(RobolectricTestRunner::class)
@@ -100,10 +101,20 @@ class FocusServiceTest {
 
     @Test
     fun whileAppsAreBlockedACheckEveryMinuteKeepsBlockingOn() {
+        ShadowAlarmManager.setCanScheduleExactAlarms(true) // as on a phone: Hourglass declares USE_EXACT_ALARM
+        try {
+            checkEveryMinute()
+        } finally {
+            ShadowAlarmManager.setCanScheduleExactAlarms(false)
+        }
+    }
+
+    private fun checkEveryMinute() {
         grantAppBlocking()
         blockingSession()
         FocusService.sync(app)
         val check = focusChecks().single()
+        assertEquals("exact, which lets Android restart blocking from the background", ShadowAlarmManager.WINDOW_EXACT, check.windowLengthMs)
         assertEquals("doesn't wake the phone", AlarmManager.ELAPSED_REALTIME, check.type)
         assertTrue("within a minute", check.triggerAtMs - SystemClock.elapsedRealtime() in 1..Alarms.FOCUS_CHECK_MS)
         startedServices()
