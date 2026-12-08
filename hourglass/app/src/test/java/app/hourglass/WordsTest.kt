@@ -15,6 +15,7 @@ import app.hourglass.logic.formatHoursDecimal
 import app.hourglass.logic.ordinal
 import app.hourglass.logic.repeatSentence
 import app.hourglass.logic.shortText
+import app.hourglass.ui.formatDayMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -93,6 +94,19 @@ class WordsTest {
         assertEquals("٤٥ د", formatDuration(45 * MINUTE, ar))
         assertEquals("٣ س", formatHours(3, ar))
         assertEquals("٣٫٤ س", formatHoursDecimal(3 * HOUR + 24 * MINUTE, ar))
+    }
+
+    @Test
+    fun datesUseTheLanguagesDigits() {
+        val saved = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.UK)
+            assertEquals("3 Dec", formatDayMonth(LocalDate.parse("2026-12-03")))
+            Locale.setDefault(ar)
+            assertEquals("٣ ديسمبر", formatDayMonth(LocalDate.parse("2026-12-03")))
+        } finally {
+            Locale.setDefault(saved)
+        }
     }
 
     @Test

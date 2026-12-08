@@ -47,8 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -108,10 +108,7 @@ tailrec fun Context.findActivity(): Activity? = when (this) {
 /** The app's resources in the current language, for text built outside of a composable. */
 @Composable
 @ReadOnlyComposable
-fun resources(): Resources {
-    LocalConfiguration.current // read so the text is rebuilt when the language changes
-    return LocalContext.current.resources
-}
+fun resources(): Resources = LocalResources.current
 
 @Composable
 fun GoalDot(color: Color, size: Dp = 10.dp) {

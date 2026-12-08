@@ -14,11 +14,12 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -131,13 +132,18 @@ object GoalPalette {
 /** Text and icons drawn on top of a goal color. */
 val OnGoalColor = Color(0xFF17120A)
 
-private val FrauncesDisplay = FontFamily(Font(R.font.fraunces_display, FontWeight.SemiBold))
-private val FrauncesTitle = FontFamily(Font(R.font.fraunces_title, FontWeight.SemiBold))
+/*
+ * Each font pairs a Latin face with an Arabic one: Android draws every letter the Latin font
+ * doesn't have (Arabic letters and digits) with the Arabic font, so Latin text always looks the
+ * same and Arabic text, in either language, gets a face drawn for it.
+ */
+private val FrauncesDisplay = FontFamily(PairedFont(R.font.fraunces_display, R.font.markazi_semibold, FontWeight.SemiBold))
+private val FrauncesTitle = FontFamily(PairedFont(R.font.fraunces_title, R.font.markazi_semibold, FontWeight.SemiBold))
 private val Manrope = FontFamily(
-    Font(R.font.manrope_medium, FontWeight.Medium),
-    Font(R.font.manrope_semibold, FontWeight.SemiBold),
-    Font(R.font.manrope_bold, FontWeight.Bold),
-    Font(R.font.manrope_extrabold, FontWeight.ExtraBold),
+    PairedFont(R.font.manrope_medium, R.font.plex_arabic_medium, FontWeight.Medium),
+    PairedFont(R.font.manrope_semibold, R.font.plex_arabic_semibold, FontWeight.SemiBold),
+    PairedFont(R.font.manrope_bold, R.font.plex_arabic_bold, FontWeight.Bold),
+    PairedFont(R.font.manrope_extrabold, R.font.plex_arabic_bold, FontWeight.ExtraBold),
 )
 
 private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
@@ -160,11 +166,19 @@ private fun sans(weight: FontWeight, size: Int, line: Int, tracking: Double = 0.
     lineHeightStyle = tight,
 )
 
-/** The type scale from the Figma file. */
-object HgType {
-    val hero = serif(display = true, size = 76, line = 80, tracking = -0.03)
-    val displayLarge = serif(display = true, size = 48, line = 52, tracking = -0.02)
-    val titleLarge = serif(display = false, size = 34, line = 40, tracking = -0.01)
+/**
+ * The type scale from the Figma file.
+ *
+ * Right-to-left (Arabic) screens use it without the tightened spacing of the big serif styles:
+ * Android doesn't space Arabic letters anyway, and measuring Arabic with negative spacing makes
+ * short lines wrap in the middle of a word.
+ */
+class HgType private constructor(tighten: Boolean) {
+    private val k = if (tighten) 1.0 else 0.0
+
+    val hero = serif(display = true, size = 76, line = 80, tracking = -0.03 * k)
+    val displayLarge = serif(display = true, size = 48, line = 52, tracking = -0.02 * k)
+    val titleLarge = serif(display = false, size = 34, line = 40, tracking = -0.01 * k)
     val titleMedium = serif(display = false, size = 26, line = 32)
     val titleSmall = sans(FontWeight.Bold, 17, 22)
     val bodyLarge = sans(FontWeight.Medium, 16, 24)
@@ -174,13 +188,20 @@ object HgType {
     val labelMedium = sans(FontWeight.Bold, 13, 16)
     /** Write the text in capitals. */
     val overline = sans(FontWeight.ExtraBold, 11, 14, tracking = 0.1)
+
+    companion object {
+        val LeftToRight = HgType(tighten = true)
+        val RightToLeft = HgType(tighten = false)
+    }
 }
 
 /** Shortcuts for screens: `Hg.colors.text`, `Hg.type.titleLarge`. */
 object Hg {
     val colors: HgColors
         @Composable @ReadOnlyComposable get() = LocalHgColors.current
-    val type: HgType get() = HgType
+    val type: HgType
+        @Composable @ReadOnlyComposable get() =
+            if (LocalLayoutDirection.current == LayoutDirection.Rtl) HgType.RightToLeft else HgType.LeftToRight
 }
 
 val LocalHgColors = staticCompositionLocalOf { NightColors }
@@ -255,21 +276,21 @@ private fun materialColors(c: HgColors) = if (c.isDark) {
 }
 
 private val MaterialType = Typography(
-    displayLarge = HgType.hero.copy(fontSize = 57.sp, lineHeight = 64.sp),
-    displayMedium = HgType.displayLarge.copy(fontSize = 45.sp, lineHeight = 52.sp),
-    displaySmall = HgType.displayLarge.copy(fontSize = 36.sp, lineHeight = 44.sp),
-    headlineLarge = HgType.titleLarge.copy(fontSize = 32.sp, lineHeight = 40.sp),
-    headlineMedium = HgType.titleMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
-    headlineSmall = HgType.titleMedium.copy(fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge = HgType.titleMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
-    titleMedium = HgType.titleSmall.copy(fontSize = 16.sp),
-    titleSmall = HgType.labelLarge.copy(fontSize = 14.sp),
-    bodyLarge = HgType.bodyLarge,
-    bodyMedium = HgType.bodyMedium,
-    bodySmall = HgType.bodySmall,
-    labelLarge = HgType.labelLarge.copy(fontSize = 14.sp),
-    labelMedium = HgType.labelMedium.copy(fontSize = 12.sp),
-    labelSmall = HgType.bodySmall.copy(fontSize = 11.sp),
+    displayLarge = HgType.LeftToRight.hero.copy(fontSize = 57.sp, lineHeight = 64.sp),
+    displayMedium = HgType.LeftToRight.displayLarge.copy(fontSize = 45.sp, lineHeight = 52.sp),
+    displaySmall = HgType.LeftToRight.displayLarge.copy(fontSize = 36.sp, lineHeight = 44.sp),
+    headlineLarge = HgType.LeftToRight.titleLarge.copy(fontSize = 32.sp, lineHeight = 40.sp),
+    headlineMedium = HgType.LeftToRight.titleMedium.copy(fontSize = 28.sp, lineHeight = 36.sp),
+    headlineSmall = HgType.LeftToRight.titleMedium.copy(fontSize = 24.sp, lineHeight = 32.sp),
+    titleLarge = HgType.LeftToRight.titleMedium.copy(fontSize = 22.sp, lineHeight = 28.sp),
+    titleMedium = HgType.LeftToRight.titleSmall.copy(fontSize = 16.sp),
+    titleSmall = HgType.LeftToRight.labelLarge.copy(fontSize = 14.sp),
+    bodyLarge = HgType.LeftToRight.bodyLarge,
+    bodyMedium = HgType.LeftToRight.bodyMedium,
+    bodySmall = HgType.LeftToRight.bodySmall,
+    labelLarge = HgType.LeftToRight.labelLarge.copy(fontSize = 14.sp),
+    labelMedium = HgType.LeftToRight.labelMedium.copy(fontSize = 12.sp),
+    labelSmall = HgType.LeftToRight.bodySmall.copy(fontSize = 11.sp),
 )
 
 private val MaterialShapes = Shapes(

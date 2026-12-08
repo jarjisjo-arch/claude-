@@ -149,9 +149,9 @@ private fun PauseAndStop(running: Boolean, color: Color) {
 @Composable
 private fun BigRoundButton(label: String, icon: ImageVector, fill: Color, content: Color, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
+    // No clip here: a longer label (Arabic "إيقاف مؤقت") is wider than the circle.
     Column(
         Modifier
-            .clip(CircleShape)
             .clickable(interaction, null, role = Role.Button, onClick = onClick)
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

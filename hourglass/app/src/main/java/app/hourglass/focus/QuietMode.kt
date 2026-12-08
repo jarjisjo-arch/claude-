@@ -20,7 +20,6 @@ import app.hourglass.ui.MainActivity
  */
 object QuietMode {
     private const val TAG = "HourglassQuiet"
-    private const val RULE_NAME = "Hourglass focus"
 
     private fun nm(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
@@ -64,6 +63,7 @@ object QuietMode {
         val existing = manager.automaticZenRules.entries.firstOrNull { it.value.conditionId == cid }
         if (existing != null) {
             val rule = existing.value
+            rule.name = ctx.getString(R.string.quiet_rule_name) // in the app's current language
             rule.zenPolicy = policy
             rule.interruptionFilter = NotificationManager.INTERRUPTION_FILTER_PRIORITY
             rule.isEnabled = true
@@ -71,7 +71,7 @@ object QuietMode {
             return existing.key
         }
         val rule = AutomaticZenRule(
-            RULE_NAME,
+            ctx.getString(R.string.quiet_rule_name),
             null,
             ComponentName(ctx, MainActivity::class.java),
             cid,

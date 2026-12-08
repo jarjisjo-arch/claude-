@@ -642,7 +642,7 @@ private fun LastWeekRow(data: AppData, lastWeek: Week, now: Long, onOpen: () -> 
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.last_week), style = Hg.type.bodySmall, color = c.textSecondary)
                 Text(
-                    if (reached == goals.size) stringResource(R.string.every_goal_reached) else stringResource(R.string.goals_reached_of, reached, goals.size),
+                    if (reached == goals.size) stringResource(R.string.every_goal_reached) else pluralStringResource(R.plurals.goals_reached_of, goals.size, reached, goals.size),
                     style = Hg.type.labelLarge,
                     color = c.text,
                 )

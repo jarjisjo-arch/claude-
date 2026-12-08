@@ -42,6 +42,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -626,15 +627,20 @@ fun GoalTile(emoji: String, name: String, color: Color, modifier: Modifier = Mod
 fun FixedDigits(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val digit = remember(style, density) {
-        with(density) { ('0'..'9').maxOf { measurer.measure(it.toString(), style).size.width }.toDp() }
+    // The language's own digits: 0-9, or ٠-٩ in Arabic.
+    val zero = text.firstOrNull { it.isDigit() }?.let { it - Character.getNumericValue(it) } ?: '0'
+    val digit = remember(style, density, zero) {
+        with(density) { (0..9).maxOf { measurer.measure((zero + it).toString(), style).size.width }.toDp() }
     }
-    Row(modifier.clearAndSetSemantics { contentDescription = text }, verticalAlignment = Alignment.CenterVertically) {
-        text.forEach { ch ->
-            if (ch.isDigit()) {
-                Box(Modifier.width(digit), contentAlignment = Alignment.Center) { Text(ch.toString(), style = style, color = color, maxLines = 1) }
-            } else {
-                Text(ch.toString(), style = style, color = color, maxLines = 1)
+    // A clock reads left to right in every language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(modifier.clearAndSetSemantics { contentDescription = text }, verticalAlignment = Alignment.CenterVertically) {
+            text.forEach { ch ->
+                if (ch.isDigit()) {
+                    Box(Modifier.width(digit), contentAlignment = Alignment.Center) { Text(ch.toString(), style = style, color = color, maxLines = 1) }
+                } else {
+                    Text(ch.toString(), style = style, color = color, maxLines = 1)
+                }
             }
         }
     }

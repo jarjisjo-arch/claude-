@@ -63,7 +63,7 @@ object Reminders {
             val title = if (reached == goalsLastWeek.size) {
                 ctx.getString(R.string.summary_all_reached)
             } else {
-                ctx.getString(R.string.summary_reached_of, reached, goalsLastWeek.size)
+                ctx.resources.getQuantityString(R.plurals.summary_reached_of, goalsLastWeek.size, reached, goalsLastWeek.size)
             }
             Notifier.showWeeklySummary(ctx, title, lines)
             repo.update { it.copy(lastSummaryWeek = lastWeekKey) }

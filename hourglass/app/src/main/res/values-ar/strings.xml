@@ -139,7 +139,6 @@
     <string name="goal_reached">تحقق الهدف</string>
     <string name="goals">الأهداف</string>
     <string name="goals_fit_exactly">أهدافك تناسب وقت فراغك تمامًا</string>
-    <string name="goals_reached_of">تحقق %1$d من أصل %2$d</string>
     <string name="goals_reset_at">تبدأ الأهداف الأسبوعية من جديد عند منتصف ليل يوم %1$s.</string>
     <string name="header_done_of">من أصل %1$s في كل أهدافك</string>
     <string name="heatmap_explain">كل مربع يوم، وكل عمود أسبوع. الأفتح يعني وقتًا أكثر.</string>
@@ -311,6 +310,7 @@
     <string name="quiet_needs_setup">الوضع الهادئ يحتاج إلى إعداد لمرة واحدة ‹</string>
     <string name="quiet_off_break">الوضع الهادئ متوقف أثناء الاستراحة</string>
     <string name="quiet_off_hint">لا تحتاجه إلا إذا بقي الوضع الهادئ مفعّلًا بعد انتهاء جلسة.</string>
+    <string name="quiet_rule_name">تركيز Hourglass</string>
     <string name="quiet_setup_step">اضغط «اسمح بالوصول إلى عدم الإزعاج»، وابحث عن Hourglass في القائمة وفعّله.</string>
     <string name="quiet_setup_text">يتيح لـHourglass تفعيل وضع «عدم الإزعاج» الخاص به أثناء الجلسات، وإيقافه عند انتهائك. وتبقى إعدادات «عدم الإزعاج» الخاصة بك كما هي.</string>
     <string name="range_so_far">%1$s · حتى الآن</string>
@@ -369,7 +369,6 @@
     <string name="summary_a_week">%1$s · %2$s أسبوعيًا</string>
     <string name="summary_all_reached">الأسبوع الماضي: تحققت كل الأهداف 🎉</string>
     <string name="summary_line">%1$s: %2$s من %3$s</string>
-    <string name="summary_reached_of">الأسبوع الماضي: تحقق %1$d من أصل %2$d</string>
     <string name="switch_off">أوقف</string>
     <string name="tab_review">المراجعة</string>
     <string name="tab_week">الأسبوع</string>
@@ -469,6 +468,14 @@
         <item quantity="many">ستُحذف أيضًا %d جلسة مسجّلة له. لا يمكن التراجع عن ذلك.</item>
         <item quantity="other">ستُحذف أيضًا %d جلسة مسجّلة له. لا يمكن التراجع عن ذلك.</item>
     </plurals>
+    <plurals name="goals_reached_of">
+        <item quantity="zero">تحقق %1$d من أصل %2$d</item>
+        <item quantity="one">تحقق %1$d من أصل %2$d</item>
+        <item quantity="two">تحقق %1$d من أصل %2$d</item>
+        <item quantity="few">تحقق %1$d من أصل %2$d</item>
+        <item quantity="many">تحقق %1$d من أصل %2$d</item>
+        <item quantity="other">تحقق %1$d من أصل %2$d</item>
+    </plurals>
     <plurals name="more_this_week">
         <item quantity="zero">لا مزيد هذا الأسبوع</item>
         <item quantity="one">مهمة أخرى هذا الأسبوع</item>
@@ -532,6 +539,14 @@
         <item quantity="few">جلسات</item>
         <item quantity="many">جلسة</item>
         <item quantity="other">جلسة</item>
+    </plurals>
+    <plurals name="summary_reached_of">
+        <item quantity="zero">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
+        <item quantity="one">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
+        <item quantity="two">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
+        <item quantity="few">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
+        <item quantity="many">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
+        <item quantity="other">الأسبوع الماضي: تحقق %1$d من أصل %2$d</item>
     </plurals>
     <plurals name="tasks_this_week">
         <item quantity="zero">لا مهام هذا الأسبوع</item>

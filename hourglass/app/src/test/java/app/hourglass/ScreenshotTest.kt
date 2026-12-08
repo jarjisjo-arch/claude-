@@ -190,6 +190,114 @@ class ScreenshotTest {
     private fun withFreeTime(d: AppData, days: List<Int> = listOf(180, 180, 180, 180, 180, 360, 300)) =
         d.copy(settings = d.settings.copy(freeTime = FreeTime(FreeTimeMode.EACH_DAY, days)))
 
+    // ---- Arabic: right to left, Arabic digits, and Arabic goal and task names ------------------
+
+    private val arabicLocale = Locale.forLanguageTag("ar")
+
+    /** The sample with Arabic names, as someone using the app in Arabic would have it. */
+    private fun arabic(d: AppData): AppData {
+        val names = mapOf("spanish" to "الإسبانية", "guitar" to "الغيتار", "coding" to "قراءة كتاب")
+        val titles = mapOf(
+            "t1" to "إعادة كتاب المكتبة",
+            "t2" to "قراءة الفصل الرابع",
+            "t3" to "التدرّب على تغيير الأوتار",
+            "t4" to "مراجعة الأفعال الشاذة",
+            "t8" to "تنظيف الحمّام",
+            "t5" to "شراء دفتر للإسبانية",
+            "t9" to "دفع الإيجار",
+            "t6" to "البحث عن نادٍ للقراءة",
+            "t7" to "مشاهدة درس القواعد",
+        )
+        return d.copy(
+            goals = d.goals.map { it.copy(name = names[it.id] ?: it.name) },
+            tasks = d.tasks.map { it.copy(title = titles[it.id] ?: it.title) },
+            sessions = d.sessions.map { s ->
+                when {
+                    s.did.isEmpty() -> s
+                    s.goalId == "guitar" -> s.copy(did = "تعلّمت المقدّمة", next = "التدرّب على تغيير الأوتار")
+                    else -> s.copy(did = "الدرس ١٢: الزمن الماضي", next = "مراجعة الأفعال الشاذة")
+                }
+            },
+        )
+    }
+
+    private fun shootArabic(name: String, topWindow: Boolean = false, content: @Composable () -> Unit) {
+        Locale.setDefault(arabicLocale)
+        if (topWindow) shootTopWindow(name, content) else shoot(name, content)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-xxhdpi")
+    fun arabicHome() = shootArabic("a01-home-ar") { HomeScreen(arabic(withFreeTime(sample(withActive = false))), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicHomeRunning() = shootArabic("a02-home-running-ar-dark") { app.hourglass.ui.MainTabs(arabic(sample()), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicSession() = shootArabic("a03-session-ar-dark") { SessionScreen(arabic(sample()), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicStartSheet() = shootArabic("a04-start-sheet-ar-dark", topWindow = true) {
+        val data = arabic(sample(withActive = false))
+        StartSessionSheet(
+            goal = data.goals[0],
+            data = data,
+            now = now,
+            perms = PermissionState(usageAccess = true, overlay = true, quietMode = true, notifications = true),
+            onDismiss = {},
+            onSetup = {},
+            onStart = { _, _ -> },
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1600dp-xxhdpi")
+    fun arabicEditor() = shootArabic("a05-editor-ar") { GoalEditorScreen("spanish", arabic(sample()), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1700dp-night-xxhdpi")
+    fun arabicReview() = shootArabic("a06-review-ar-dark") { ReviewScreen(arabic(sample()), now, 0, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1100dp-xxhdpi")
+    fun arabicTasks() = shootArabic("a07-tasks-ar") {
+        app.hourglass.ui.MainTabs(arabic(sample(withActive = false)), now, nav, openTasksRequests = 1)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicTaskSheet() = shootArabic("a08-task-sheet-ar-dark", topWindow = true) {
+        val data = arabic(sample(withActive = false))
+        app.hourglass.ui.TaskSheet(existing = data.tasks[1], data = data, today = LocalDate.parse("2026-12-03"), onDismiss = {})
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1420dp-night-xxhdpi")
+    fun arabicPlan() = shootArabic("a09-plan-ar-dark") { PlanScreen(arabic(withFreeTime(sample(withActive = false))), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h1900dp-xxhdpi")
+    fun arabicSettings() = shootArabic("a10-settings-ar") { SettingsScreen(arabic(sample(withActive = false)), now, nav) }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicBlockScreen() = shootArabic("a11-block-ar-dark") {
+        BlockScreen(
+            appName = "Instagram",
+            goalName = "الإسبانية",
+            timeLeftMs = 34 * MINUTE + 12_000,
+            locked = false,
+            stillBlocked = true,
+            onHome = {},
+            onOpenHourglass = {},
+            goalColorIndex = 0,
+            plannedMs = HOUR,
+        )
+    }
+
     @Test
     @Config(qualifiers = "w393dp-h1420dp-night-xxhdpi")
     fun planOverDark() = shoot("32-plan-dark") { PlanScreen(withFreeTime(sample(withActive = false)), now, nav) }

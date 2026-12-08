@@ -16,11 +16,25 @@ Hourglass's design is called **Sand & Dusk**:
 - **Dusk and Day.** Warm night colors, and a light sand version, follow the phone's dark mode.
   Each goal has its own sand color, used on its cards, bars, check circles and timer.
 - **Type.** Fraunces (a soft serif) for titles and the big numbers, Manrope for everything else.
-  Both are under the SIL Open Font License 1.1; the license texts ship in
-  `app/src/main/assets/licenses/`.
+  Arabic letters use IBM Plex Sans Arabic (with Manrope) and Markazi Text (with Fraunces): each
+  Latin font falls back to its Arabic partner, so Latin and Arabic text both get a face made for
+  them, in either language. All four are under the SIL Open Font License 1.1; the license texts
+  ship in `app/src/main/assets/licenses/`.
 - **Three tabs** in a floating dock: **Week** (your goals), **Tasks** and **Review**. Settings
   are behind the sliders button on the Week screen.
 - **The icon** is the same glass, half run through, with a one-color version for themed icons.
+
+## Languages
+
+English and Arabic. Hourglass follows the phone's language, or the one picked in **Settings →
+Language** (Phone's language / English / العربية). On Android 13 and newer the choice is also in
+the phone's settings, under the app's language. In Arabic the whole app reads right to left
+(the week bars, the hours-per-day chart and the 16-week heatmap run from the right), numbers use
+Arabic digits, and plurals use all six Arabic forms. Clocks such as `١:٢٣:٤٥` still read left to
+right. Notifications and the block screen follow the same language.
+
+All text lives in `res/values/strings.xml` and `res/values-ar/strings.xml`; a missing
+translation fails the lint check.
 
 ## What it does
 
@@ -153,7 +167,9 @@ repeat pattern's next date (missed days, ticking off early, short months, a chan
 the week), and ticking off repeating tasks from the list and from the reminder's buttons. The
 week planner tests cover how free time is shared out (each day's share, past days, today's plan
 staying put, too little free time, one weekly total, a week that starts on Sunday), fitting goals
-to the free time, and setting it all up by tapping through the screens.
+to the free time, and setting it all up by tapping through the screens. `WordsTest` checks the
+app's words in both languages (repeat rules, durations, Arabic plurals and digits), and the
+screenshot tests also draw the main screens in Arabic (`a01`–`a11`).
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions

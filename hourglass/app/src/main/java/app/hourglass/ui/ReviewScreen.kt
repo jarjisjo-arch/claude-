@@ -311,7 +311,7 @@ private fun SummaryCard(review: Review, week: Week, today: LocalDate) {
         review.goals.isEmpty() -> stringResource(R.string.no_goals_this_week)
         !review.finished -> stringResource(R.string.in_progress_reached_so_far, reached, review.goals.size)
         reached == review.goals.size -> stringResource(R.string.every_goal_reached)
-        else -> stringResource(R.string.goals_reached_of, reached, review.goals.size)
+        else -> pluralStringResource(R.plurals.goals_reached_of, review.goals.size, reached, review.goals.size)
     }
     val daysSoFar = week.days.count { !it.isAfter(today) }.coerceAtLeast(1)
     val activeDays = review.days.count { it.totalMs > 0 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Hourglass</string>
+    <string name="app_name" translatable="false">Hourglass</string>
     <string name="about_a_day">About %1$s a day</string>
     <string name="add_a_goal">Add a goal</string>
     <string name="add_a_task">Add a task</string>
@@ -140,7 +140,6 @@
     <string name="goal_reached">Goal reached</string>
     <string name="goals">Goals</string>
     <string name="goals_fit_exactly">Your goals fit your free time exactly</string>
-    <string name="goals_reached_of">%1$d of %2$d goals reached</string>
     <string name="goals_reset_at">Weekly goals reset at midnight at the start of %1$s.</string>
     <string name="header_done_of">of %1$s done across your goals</string>
     <string name="heatmap_explain">Each square is a day, each column a week. Brighter means more time.</string>
@@ -312,6 +311,7 @@
     <string name="quiet_needs_setup">Quiet mode needs a one-time setup ›</string>
     <string name="quiet_off_break">Quiet mode off during the break</string>
     <string name="quiet_off_hint">Only needed if quiet mode ever stays on after a session.</string>
+    <string name="quiet_rule_name">Hourglass focus</string>
     <string name="quiet_setup_step">Tap Allow Do Not Disturb access, find Hourglass in the list and turn it on.</string>
     <string name="quiet_setup_text">Lets Hourglass switch on its own Do Not Disturb mode during sessions, and off again when you stop. Your own Do Not Disturb settings stay as they are.</string>
     <string name="range_so_far">%1$s · so far</string>
@@ -370,7 +370,6 @@
     <string name="summary_a_week">%1$s · %2$s a week</string>
     <string name="summary_all_reached">Last week: every goal reached 🎉</string>
     <string name="summary_line">%1$s: %2$s of %3$s</string>
-    <string name="summary_reached_of">Last week: %1$d of %2$d goals reached</string>
     <string name="switch_off">Switch off</string>
     <string name="tab_review">Review</string>
     <string name="tab_week">Week</string>
@@ -450,6 +449,10 @@
         <item quantity="one">Its %d logged session will be deleted too. This can\'t be undone.</item>
         <item quantity="other">Its %d logged sessions will be deleted too. This can\'t be undone.</item>
     </plurals>
+    <plurals name="goals_reached_of">
+        <item quantity="one">%1$d of %2$d goal reached</item>
+        <item quantity="other">%1$d of %2$d goals reached</item>
+    </plurals>
     <plurals name="more_this_week">
         <item quantity="one">%d more this week</item>
         <item quantity="other">%d more this week</item>
@@ -481,6 +484,10 @@
     <plurals name="stat_sessions">
         <item quantity="one">session</item>
         <item quantity="other">sessions</item>
+    </plurals>
+    <plurals name="summary_reached_of">
+        <item quantity="one">Last week: %1$d of %2$d goal reached</item>
+        <item quantity="other">Last week: %1$d of %2$d goals reached</item>
     </plurals>
     <plurals name="tasks_this_week">
         <item quantity="one">%d task this week</item>
