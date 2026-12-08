@@ -31,7 +31,8 @@ Language** (Phone's language / English / العربية). On Android 13 and newe
 the phone's settings, under the app's language. In Arabic the whole app reads right to left
 (the week bars, the hours-per-day chart and the 16-week heatmap run from the right), numbers use
 Arabic digits, and plurals use all six Arabic forms. Clocks such as `١:٢٣:٤٥` still read left to
-right. Notifications and the block screen follow the same language.
+right. Notifications, the block screen and quiet mode's Do Not Disturb rule follow the same
+language.
 
 All text lives in `res/values/strings.xml` and `res/values-ar/strings.xml`; a missing
 translation fails the lint check.
