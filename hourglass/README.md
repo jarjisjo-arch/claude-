@@ -166,8 +166,9 @@ Requires JDK 17+ and the Android SDK (platform 36).
 ```
 
 The tests include ones that run the app's Android parts without a phone (Robolectric): what other
-apps can reach, when app blocking starts and stops and how far back it reads, the overlay that
-covers a blocked app, the alarms and notification buttons, and taps through the real screens. The encryption tests cover how the data
+apps can reach, when app blocking starts and stops and how far back it reads, what brings it
+back (the once-a-minute check, the screen turning on, swiping the app away, the clock turned
+back), the overlay that covers a blocked app, the alarms and notification buttons, and taps through the real screens. The encryption tests cover how the data
 key is made, locked, stored, unlocked and replaced, with a software key standing in for the
 Android Keystore (which only exists on a real phone). The task tests cover the sections, every
 repeat pattern's next date (missed days, ticking off early, short months, a changed first day of
@@ -176,7 +177,7 @@ week planner tests cover how free time is shared out (each day's share, past day
 staying put, too little free time, one weekly total, a week that starts on Sunday), fitting goals
 to the free time, and setting it all up by tapping through the screens. `WordsTest` checks the
 app's words in both languages (repeat rules, durations, Arabic plurals and digits), and the
-screenshot tests also draw the main screens in Arabic (`a01`–`a11`).
+screenshot tests also draw the main screens in Arabic (`a01`–`a12`).
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
