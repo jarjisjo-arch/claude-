@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="allow_background">Let it keep running</string>
     <string name="app_name" translatable="false">Hourglass</string>
     <string name="about_a_day">About %1$s a day</string>
     <string name="add_a_goal">Add a goal</string>
@@ -36,6 +37,7 @@
     <string name="at_time">At %1$s</string>
     <string name="back">Back</string>
     <string name="back_to_goals">Back to your goals</string>
+    <string name="background_step">Phones stop apps in the background to save battery, and app blocking stops with them. On the next screen, tap Allow, so blocking stays on for the whole session.</string>
     <string name="block_apps">Block apps</string>
     <string name="block_back_to_it">You\'re focusing on %1$s. Back to it?</string>
     <string name="block_ended">Your focus session ended or is paused.</string>
@@ -334,6 +336,7 @@
     <string name="result_missed">Not reached</string>
     <string name="result_reached">Reached</string>
     <string name="resume">Resume</string>
+    <string name="run_in_background">Keep running in the background</string>
     <string name="save">Save</string>
     <string name="save_and_go_back">Save and go back</string>
     <string name="save_failed_banner">Hourglass couldn\'t save your latest changes. %1$s They\'re kept while the app is open.</string>

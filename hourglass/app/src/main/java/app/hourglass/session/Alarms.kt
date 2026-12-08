@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import app.hourglass.data.AppData
 import app.hourglass.data.Settings
 import app.hourglass.logic.firstDayOf
@@ -142,6 +143,34 @@ object Alarms {
         taskPending(ctx, taskId, snoozed = true, PendingIntent.FLAG_UPDATE_CURRENT)
             ?.let { setExact(ctx, it, System.currentTimeMillis() + delayMs) }
     }
+
+    // ---- Keeping app blocking on ------------------------------------------------------------
+
+    const val FOCUS_CHECK = "app.hourglass.action.FOCUS_CHECK"
+    const val FOCUS_CHECK_MS = 60_000L
+
+    /**
+     * While a session blocks apps: a check in [delayMs] that blocking is still on, restarting it if
+     * the phone stopped Hourglass in the background. It never wakes the phone: with the screen off
+     * it waits, and runs as soon as the phone is in use again.
+     */
+    fun scheduleFocusCheck(ctx: Context, delayMs: Long = FOCUS_CHECK_MS) {
+        val am = alarmManager(ctx)
+        val pi = pending(ctx, FOCUS_CHECK)
+        val at = SystemClock.elapsedRealtime() + delayMs
+        try {
+            // An exact alarm also lets Android restart blocking from the background.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+                am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pi)
+            }
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME, at, pi)
+        }
+    }
+
+    fun cancelFocusCheck(ctx: Context) = alarmManager(ctx).cancel(pending(ctx, FOCUS_CHECK))
 
     fun cancelSession(ctx: Context) {
         val am = alarmManager(ctx)

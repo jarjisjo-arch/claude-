@@ -99,8 +99,14 @@ Closing the add/edit sheet keeps what you typed.
   Settings, the keyboard and the home screen always work. Pausing or stopping the session
   unblocks everything immediately, unless the session is locked (below). Needs two one-time
   switches: *Usage access* and *Display over other apps* (on Android 15+, first App info → ⋮ →
-  *Allow restricted settings*). Settings → *Turn off app blocking* turns it off in every goal
-  at once and opens both phone pages so Hourglass's access can be switched off again.
+  *Allow restricted settings*). A third step asks, in Android's own dialog, for Hourglass to keep
+  running in the background, so the phone's battery saving (Samsung's especially) doesn't stop
+  blocking mid-session. Settings → *Turn off app blocking* turns it off in every goal at once and
+  opens both phone pages so Hourglass's access can be switched off again.
+- **Blocking stays on**: it checks again the moment the screen turns on or the phone is unlocked.
+  If the phone stops Hourglass in the background anyway (or it's swiped away from the recent
+  apps), an alarm once a minute starts blocking again; the alarm never wakes the phone. Turning
+  the phone's clock back doesn't pause blocking.
 - **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
   (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
   keep working; other notifications wait silently in the notification shade. Your own Do Not

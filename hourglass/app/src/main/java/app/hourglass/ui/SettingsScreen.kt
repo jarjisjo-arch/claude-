@@ -187,7 +187,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
             CardGroup {
                 // Only when a goal blocks apps: no nudge to give access that nothing uses.
                 if (goalsBlockingApps > 0) {
-                    PermissionRow(HgIcons.Apps, stringResource(R.string.app_blocking), null, perms.appBlocking, stringResource(R.string.set_up)) { nav.focusSetup() }
+                    PermissionRow(HgIcons.Apps, stringResource(R.string.app_blocking), null, perms.appBlockingReady, stringResource(R.string.set_up)) { nav.focusSetup() }
                     RowDivider()
                 }
                 PermissionRow(HgIcons.Quiet, stringResource(R.string.quiet_mode), stringResource(R.string.dnd_access), perms.quietMode, stringResource(R.string.set_up)) { nav.focusSetup() }

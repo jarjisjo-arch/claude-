@@ -22,6 +22,11 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!--
+        Lets the setup screen ask, in one system dialog, for Hourglass to keep running in the
+        background, so the phone's battery saving doesn't stop app blocking mid-session.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- To list apps for the "block" and "allow only" pickers, and to never block the home screen. -->
     <queries>

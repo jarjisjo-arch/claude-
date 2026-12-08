@@ -581,7 +581,7 @@ fun LockedNote(active: ActiveSession, modifier: Modifier = Modifier) {
 fun FocusStatus(focus: FocusConfig, perms: PermissionState, running: Boolean, onSetup: () -> Unit, centered: Boolean = true) {
     if (!focus.isOn) return
     val c = Hg.colors
-    val needsSetup = (focus.blocksApps && !perms.appBlocking) || (focus.quiet && !perms.quietMode)
+    val needsSetup = (focus.blocksApps && !perms.appBlockingReady) || (focus.quiet && !perms.quietMode)
     Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (focus.blocksApps && perms.appBlocking) {
             val what = if (focus.appMode == AppMode.BLOCK) {

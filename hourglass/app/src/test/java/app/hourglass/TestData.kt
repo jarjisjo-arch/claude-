@@ -3,6 +3,7 @@ package app.hourglass
 import android.app.AppOpsManager
 import android.app.Application
 import android.content.Intent
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import app.hourglass.data.ActiveSession
@@ -62,11 +63,12 @@ object TestData {
     }
 
     /** The two switches app blocking needs: Usage access and Display over other apps. */
-    fun grantAppBlocking(usageAccess: Boolean = true, overlay: Boolean = true) {
+    fun grantAppBlocking(usageAccess: Boolean = true, overlay: Boolean = true, background: Boolean = true) {
         val mode = if (usageAccess) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_IGNORED
         shadowOf(app.getSystemService(AppOpsManager::class.java))
             .setMode(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), app.packageName, mode)
         ShadowSettings.setCanDrawOverlays(overlay)
+        shadowOf(app.getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(app.packageName, background)
     }
 
     /** Every screen opened since the last call (Robolectric records them instead of opening them). */

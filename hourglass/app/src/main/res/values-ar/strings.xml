@@ -15,6 +15,7 @@
     <string name="all_done_text">أنجزت كل ما في قائمتك. استمتع بالهدوء.</string>
     <string name="all_done_today">أنجزت خطة اليوم 🎉</string>
     <string name="all_time">منذ البداية</string>
+    <string name="allow_background">اسمح له بالاستمرار</string>
     <string name="allow_dnd_access">اسمح بالوصول إلى «عدم الإزعاج»</string>
     <string name="allow_mode_explain">لا تُفتح إلا التطبيقات التي تختارها. يعمل الهاتف والإعدادات ولوحة المفاتيح والشاشة الرئيسية دائمًا.</string>
     <string name="allow_notifications">اسمح بالإشعارات</string>
@@ -35,6 +36,7 @@
     <string name="at_time">الساعة %1$s</string>
     <string name="back">رجوع</string>
     <string name="back_to_goals">العودة إلى أهدافك</string>
+    <string name="background_step">توقف الهواتف التطبيقات في الخلفية لتوفير البطارية، فيتوقف حظر التطبيقات معها. في الشاشة التالية اضغط «السماح»، ليبقى الحظر قائمًا طوال الجلسة.</string>
     <string name="block_apps">حظر تطبيقات</string>
     <string name="block_back_to_it">أنت تركّز على %1$s. هل تعود إليه؟</string>
     <string name="block_ended">انتهت جلسة التركيز أو توقفت مؤقتًا.</string>
@@ -333,6 +335,7 @@
     <string name="result_missed">لم يتحقق</string>
     <string name="result_reached">تحقق</string>
     <string name="resume">استئناف</string>
+    <string name="run_in_background">الاستمرار في العمل في الخلفية</string>
     <string name="save">احفظ</string>
     <string name="save_and_go_back">احفظ وارجع</string>
     <string name="save_failed_banner">لم يتمكن Hourglass من حفظ آخر تغييراتك. %1$s ستبقى موجودة ما دام التطبيق مفتوحًا.</string>

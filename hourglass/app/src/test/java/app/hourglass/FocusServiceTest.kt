@@ -1,7 +1,10 @@
 package app.hourglass
 
+import android.app.AlarmManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.Intent
+import android.os.SystemClock
 import app.hourglass.TestData.INSTAGRAM
 import app.hourglass.TestData.app
 import app.hourglass.TestData.blockingSession
@@ -12,7 +15,10 @@ import app.hourglass.data.AppMode
 import app.hourglass.focus.FocusRules
 import app.hourglass.focus.FocusService
 import app.hourglass.focus.ForegroundAppTracker
+import app.hourglass.focus.PermissionState
 import app.hourglass.logic.MINUTE
+import app.hourglass.session.AlarmReceiver
+import app.hourglass.session.Alarms
 import app.hourglass.session.SessionController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +93,85 @@ class FocusServiceTest {
         assertTrue("the session itself keeps running", Graph.repo.data.active?.isRunning == true)
         FocusService.sync(app)
         assertFalse("and blocking doesn't come back", focusServiceStarts())
+    }
+
+    private fun focusChecks() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .filter { alarm -> alarm.operation?.let { shadowOf(it).savedIntent.action } == Alarms.FOCUS_CHECK }
+
+    @Test
+    fun whileAppsAreBlockedACheckEveryMinuteKeepsBlockingOn() {
+        grantAppBlocking()
+        blockingSession()
+        FocusService.sync(app)
+        val check = focusChecks().single()
+        assertEquals("doesn't wake the phone", AlarmManager.ELAPSED_REALTIME, check.type)
+        assertTrue("within a minute", check.triggerAtMs - SystemClock.elapsedRealtime() in 1..Alarms.FOCUS_CHECK_MS)
+        startedServices()
+
+        // The phone stopped Hourglass in the background: the check starts blocking again.
+        AlarmReceiver().onReceive(app, Intent(Alarms.FOCUS_CHECK))
+        assertTrue("blocking starts again", focusServiceStarts())
+        assertEquals("and the next check is set", 1, focusChecks().size)
+
+        SessionController.pause(app)
+        assertTrue("a break: no more checks", focusChecks().isEmpty())
+        AlarmReceiver().onReceive(app, Intent(Alarms.FOCUS_CHECK))
+        assertTrue("and a late one starts nothing", startedServices().isEmpty())
+    }
+
+    @Test
+    fun checksTheMomentTheScreenTurnsOnOrThePhoneIsUnlocked() {
+        grantAppBlocking()
+        blockingSession()
+        fun listening(action: String) = shadowOf(app).registeredReceivers.any { it.intentFilter.hasAction(action) }
+        val service = Robolectric.buildService(FocusService::class.java).create()
+        try {
+            assertTrue("screen on", listening(Intent.ACTION_SCREEN_ON))
+            assertTrue("unlocked", listening(Intent.ACTION_USER_PRESENT))
+        } finally {
+            service.destroy()
+        }
+        assertFalse("stops listening with the session", listening(Intent.ACTION_SCREEN_ON))
+    }
+
+    @Test
+    fun swipingHourglassAwayBringsBlockingBackWithinSeconds() {
+        grantAppBlocking()
+        blockingSession()
+        val service = Robolectric.buildService(FocusService::class.java).create()
+        try {
+            service.get().onTaskRemoved(null)
+            assertTrue(focusChecks().single().triggerAtMs - SystemClock.elapsedRealtime() <= 2_000)
+        } finally {
+            service.destroy()
+        }
+    }
+
+    @Test
+    fun setupAsksForBackgroundRunningUntilItIsAllowed() {
+        grantAppBlocking(background = false)
+        val before = PermissionState.read(app)
+        assertTrue("blocking works", before.appBlocking)
+        assertFalse("but isn't set up all the way", before.appBlockingReady)
+        grantAppBlocking()
+        assertTrue(PermissionState.read(app).appBlockingReady)
+    }
+
+    @Test
+    fun turningTheClockBackDoesntStopBlocking() {
+        val usage = app.getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        shadowOf(usage).addEvent("com.android.settings", now - 1_000, UsageEvents.Event.ACTIVITY_RESUMED)
+        val tracker = ForegroundAppTracker(usage)
+        tracker.update(now)
+        assertEquals("com.android.settings", tracker.packageName)
+
+        // The clock goes back an hour, then Instagram opens.
+        val later = now - 60 * MINUTE + 5_000
+        tracker.update(later - 2_000)
+        shadowOf(usage).addEvent(INSTAGRAM, later - 1_000, UsageEvents.Event.ACTIVITY_RESUMED)
+        tracker.update(later)
+        assertEquals("picked up straight away, not an hour later", INSTAGRAM, tracker.packageName)
     }
 
     @Test

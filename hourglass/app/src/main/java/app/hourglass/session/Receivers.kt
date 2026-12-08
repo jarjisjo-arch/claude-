@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import app.hourglass.Graph
+import app.hourglass.focus.FocusService
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -11,6 +12,7 @@ class AlarmReceiver : BroadcastReceiver() {
             Alarms.SESSION_END -> SessionController.onPlannedEnd(context)
             Alarms.GOAL_REACHED -> SessionController.onGoalReached(context)
             Alarms.WEEK_ROLLOVER -> SessionController.resync(context, reapplyFocus = false)
+            Alarms.FOCUS_CHECK -> FocusService.sync(context)
             Alarms.DAILY_CHECK -> Reminders.dailyCheck(context)
             Alarms.GOAL_REMINDER -> intent.getStringExtra(Alarms.EXTRA_GOAL)?.let {
                 Reminders.onGoalReminder(context, it, snoozed = intent.getBooleanExtra(Alarms.EXTRA_SNOOZED, false))

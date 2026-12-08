@@ -1,11 +1,13 @@
 package app.hourglass.focus
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -18,8 +20,14 @@ data class PermissionState(
     val overlay: Boolean,
     val quietMode: Boolean,
     val notifications: Boolean,
+    /** The phone's battery saving leaves Hourglass running, so blocking isn't stopped mid-session. */
+    val background: Boolean = true,
 ) {
+    /** Both switches app blocking needs to work. */
     val appBlocking: Boolean get() = usageAccess && overlay
+
+    /** App blocking works and also stays on for the whole session. */
+    val appBlockingReady: Boolean get() = appBlocking && background
 
     companion object {
         fun read(ctx: Context) = PermissionState(
@@ -27,6 +35,7 @@ data class PermissionState(
             overlay = Permissions.overlay(ctx),
             quietMode = QuietMode.hasAccess(ctx),
             notifications = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
+            background = Permissions.background(ctx),
         )
     }
 }
@@ -45,6 +54,20 @@ object Permissions {
     fun overlay(ctx: Context): Boolean = Settings.canDrawOverlays(ctx)
 
     fun canBlockApps(ctx: Context): Boolean = usageAccess(ctx) && overlay(ctx)
+
+    /** True when the phone's battery saving leaves Hourglass running in the background. */
+    fun background(ctx: Context): Boolean =
+        ctx.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ctx.packageName) ?: true
+
+    /**
+     * Asks, in Android's own dialog, for Hourglass to keep running in the background. Without it
+     * phones (Samsung's especially) can stop Hourglass to save battery, and app blocking with it.
+     */
+    @SuppressLint("BatteryLife") // App blocking only works while Hourglass runs; installed from a link, not Google Play.
+    fun allowBackground(ctx: Context) {
+        val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", ctx.packageName, null))
+        if (!tryLaunch(ctx, ask)) launch(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+    }
 
     /** Opens Hourglass's own Usage access switch where the phone supports it, otherwise the list. */
     fun openUsageAccess(ctx: Context) {

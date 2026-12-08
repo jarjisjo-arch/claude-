@@ -3,8 +3,10 @@ package app.hourglass.focus
 import android.annotation.SuppressLint
 import android.app.Service
 import android.app.usage.UsageStatsManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
@@ -30,6 +32,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.hourglass.Graph
+import app.hourglass.session.Alarms
 import app.hourglass.session.Notifier
 import app.hourglass.ui.MainActivity
 import app.hourglass.ui.theme.HourglassTheme
@@ -40,6 +43,9 @@ import app.hourglass.ui.theme.HourglassTheme
  * the last 15 minutes and never screen content, see [ForegroundAppTracker]) and covers a blocked
  * app with [BlockActivity]. The session notification is this service's notification, so there's
  * still only one notification.
+ *
+ * It checks again the moment the screen turns on or the phone is unlocked. If the phone stops it in
+ * the background, an alarm once a minute ([Alarms.scheduleFocusCheck]) starts it again.
  */
 class FocusService : Service() {
     private lateinit var thread: HandlerThread
@@ -55,12 +61,28 @@ class FocusService : Service() {
 
     override fun onBind(intent: Intent?) = null
 
+    /** The screen turning on or the phone being unlocked: check straight away, not after the pause the screen-off checks take. */
+    private val wakeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = checkNow()
+    }
+
     override fun onCreate() {
         super.onCreate()
         thread = HandlerThread("hourglass-focus").apply { start() }
         worker = Handler(thread.looper)
         instance = this
         running = true
+        val wake = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        ContextCompat.registerReceiver(this, wakeReceiver, wake, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /**
+     * Some phones end an app when it's swiped away from the recent apps, blocking with it. If this
+     * one does, the check alarm brings blocking back in a couple of seconds instead of a minute.
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        Alarms.scheduleFocusCheck(this, delayMs = 2_000)
     }
 
     /** Checks the app in front right away (a session just started, resumed or changed). */
@@ -95,6 +117,10 @@ class FocusService : Service() {
     override fun onDestroy() {
         running = false
         instance = null
+        try {
+            unregisterReceiver(wakeReceiver)
+        } catch (_: Exception) {
+        }
         worker.removeCallbacksAndMessages(null)
         thread.quitSafely()
         main.removeCallbacksAndMessages(null)
@@ -247,6 +273,8 @@ class FocusService : Service() {
         /** Starts or stops app blocking so it matches the current session. */
         fun sync(ctx: Context) {
             val needed = FocusRules.current(ctx) != null && Permissions.canBlockApps(ctx)
+            // The next check that blocking is still on (and the way back if anything below fails).
+            if (needed) Alarms.scheduleFocusCheck(ctx) else Alarms.cancelFocusCheck(ctx)
             val intent = Intent(ctx, FocusService::class.java)
             val current = instance
             if (needed && current != null) {
@@ -255,8 +283,8 @@ class FocusService : Service() {
                 try {
                     ContextCompat.startForegroundService(ctx, intent)
                 } catch (e: Exception) {
-                    // For example Android refusing a start from the background; the next time the
-                    // app is opened it tries again.
+                    // For example Android refusing a start from the background; the check alarm
+                    // tries again within a minute, and so does opening the app.
                     Log.w(TAG, "Could not start app blocking", e)
                 }
             } else if (running) {

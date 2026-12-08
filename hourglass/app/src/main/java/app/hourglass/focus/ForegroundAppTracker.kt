@@ -15,6 +15,10 @@ class ForegroundAppTracker(private val usage: UsageStatsManager) {
     private var lastEventAt = 0L
 
     fun update(now: Long) {
+        // The phone's clock was turned back: app switches from now on carry earlier times than the
+        // last one seen, so start counting from the new time instead of ignoring them until the
+        // clock catches up (which, with the clock turned back an hour, would stop blocking for an hour).
+        if (lastEventAt > now + CLOCK_SLACK_MS) lastEventAt = now
         val events = usage.queryEvents(readFrom(now, lastEventAt), now) ?: return
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
@@ -28,6 +32,9 @@ class ForegroundAppTracker(private val usage: UsageStatsManager) {
 
     companion object {
         const val LOOKBACK_MS = 15 * 60_000L
+
+        /** Android can time an app switch up to about 2 seconds off the clock; more than that is a clock change. */
+        private const val CLOCK_SLACK_MS = 3_000L
 
         /** Where a check starts reading: just before the last app switch seen, but at most 15 minutes back. */
         fun readFrom(now: Long, lastEventAt: Long): Long =

@@ -46,7 +46,7 @@ fun FocusSetupScreen(nav: Nav) {
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick) { PermissionState.read(context) }
     val enableNotifications = rememberNotificationEnabler()
-    val parts = listOf(perms.appBlocking, perms.quietMode, perms.notifications)
+    val parts = listOf(perms.appBlockingReady, perms.quietMode, perms.notifications)
 
     Column(Modifier.fillMaxSize().background(c.canvas)) {
         TopBar(onBack = nav.back)
@@ -79,7 +79,7 @@ fun FocusSetupScreen(nav: Nav) {
             }
             Gap(2.dp)
 
-            SetupCard(number = 1, title = stringResource(R.string.app_blocking), done = perms.appBlocking) {
+            SetupCard(number = 1, title = stringResource(R.string.app_blocking), done = perms.appBlockingReady) {
                 Text(
                     stringResource(R.string.app_blocking_setup_text),
                     style = Hg.type.bodyMedium,
@@ -100,6 +100,17 @@ fun FocusSetupScreen(nav: Nav) {
                         button = stringResource(R.string.open_this_setting),
                         onClick = { Permissions.openOverlaySettings(context) },
                     )
+                }
+                if (!perms.background) {
+                    PermissionStep(
+                        title = stringResource(R.string.run_in_background),
+                        text = stringResource(R.string.background_step),
+                        done = false,
+                        button = stringResource(R.string.allow_background),
+                        onClick = { Permissions.allowBackground(context) },
+                    )
+                }
+                if (!perms.appBlocking) {
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(HgIcons.Info, null, Modifier.padding(top = 1.dp).size(16.dp), tint = c.accent)
                         Spacer(Modifier.width(8.dp))
