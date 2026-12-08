@@ -66,7 +66,9 @@ import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.Goal
+import app.hourglass.data.LoadProblem
 import app.hourglass.data.People
+import app.hourglass.data.SaveProblem
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.GoalProgress
 import app.hourglass.logic.Pace
@@ -141,8 +143,9 @@ fun HomeScreen(
         item(key = "header") {
             WeekHeader(week = week, now = now, progress = progress, onSettings = { nav.settings() })
         }
-        saveProblem?.let { problem ->
+        saveProblem?.let { saveProblemKind ->
             item(key = "save-problem") {
+                val problem = saveProblemText(saveProblemKind)
                 Banner(
                     stringResource(R.string.save_failed_banner, problem),
                     stringResource(R.string.try_again),
@@ -155,7 +158,9 @@ fun HomeScreen(
             }
         }
         loadProblem?.let { problem ->
-            item(key = "load-problem") { Banner(problem, stringResource(R.string.ok), onAction = { Graph.repo.dismissLoadProblem() }) }
+            item(key = "load-problem") {
+                Banner(loadProblemText(problem), stringResource(R.string.ok), onAction = { Graph.repo.dismissLoadProblem() })
+            }
         }
         if (active != null && activeGoal != null) {
             item(key = "now") {
@@ -743,4 +748,20 @@ private fun EmptyState(onAdd: () -> Unit) {
         Gap(28.dp)
         HgButton(stringResource(R.string.add_first_goal), onAdd, icon = HgIcons.Add)
     }
+}
+
+@Composable
+private fun saveProblemText(problem: SaveProblem): String = stringResource(
+    when (problem) {
+        SaveProblem.KEY_STORAGE -> R.string.save_problem_key
+        SaveProblem.NO_SPACE -> R.string.save_problem_space
+        SaveProblem.STORAGE -> R.string.save_problem_storage
+    },
+)
+
+@Composable
+private fun loadProblemText(problem: LoadProblem): String = when (problem) {
+    LoadProblem.Locked -> stringResource(R.string.load_problem_locked)
+    is LoadProblem.Unreadable ->
+        problem.keptAs?.let { stringResource(R.string.load_problem_kept, it) } ?: stringResource(R.string.load_problem_fresh)
 }

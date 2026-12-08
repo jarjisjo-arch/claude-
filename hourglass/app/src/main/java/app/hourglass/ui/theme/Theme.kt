@@ -113,11 +113,15 @@ object GoalPalette {
         0xFF3CC8D0, // teal
         0xFFA6D65B, // leaf
     )
-    private val names = listOf("Sand", "Coral", "Mint", "Sky", "Violet", "Rose", "Teal", "Leaf")
+    private val names = listOf(
+        R.string.color_sand, R.string.color_coral, R.string.color_mint, R.string.color_sky,
+        R.string.color_violet, R.string.color_rose, R.string.color_teal, R.string.color_leaf,
+    )
     val size: Int get() = colors.size
     fun argb(index: Int): Int = colors[index.mod(colors.size)].toInt()
     fun color(index: Int): Color = Color(colors[index.mod(colors.size)])
-    fun name(index: Int): String = names[index.mod(names.size)]
+    /** The color's name, as a string resource. */
+    fun nameRes(index: Int): Int = names[index.mod(names.size)]
 
     /** The goal's color for text and thin lines: as is at night, deepened on paper so it stays readable. */
     fun ink(index: Int, colors: HgColors): Color =

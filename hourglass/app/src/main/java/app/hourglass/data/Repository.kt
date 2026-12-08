@@ -39,15 +39,15 @@ class Repository(
         encodeDefaults = true
     }
 
-    private val _saveProblem = MutableStateFlow<String?>(null)
+    private val _saveProblem = MutableStateFlow<SaveProblem?>(null)
 
     /** Set while the latest changes couldn't be written to storage. */
-    val saveProblem: StateFlow<String?> = _saveProblem.asStateFlow()
+    val saveProblem: StateFlow<SaveProblem?> = _saveProblem.asStateFlow()
 
-    private val _loadProblem = MutableStateFlow<String?>(null)
+    private val _loadProblem = MutableStateFlow<LoadProblem?>(null)
 
     /** Set when saved data couldn't be read at start-up (the unreadable file is kept). */
-    val loadProblem: StateFlow<String?> = _loadProblem.asStateFlow()
+    val loadProblem: StateFlow<LoadProblem?> = _loadProblem.asStateFlow()
 
     /** Older copies to remove once the data is safely saved in the new, encrypted form. */
     private var leftovers: List<File> = emptyList()
@@ -144,20 +144,14 @@ class Repository(
             // The data is fine; only the key couldn't be unlocked right now. Leave the file alone.
             Log.e(TAG, "Could not unlock saved data", e)
             lockedOut = e
-            _loadProblem.value = "Hourglass couldn't unlock your saved data just now, so it isn't shown and " +
-                "changes won't be saved. Nothing was deleted. Close Hourglass and open it again."
+            _loadProblem.value = LoadProblem.Locked
             AppData()
         } catch (e: Exception) {
             // Keep the unreadable file instead of overwriting it, so the data can be recovered.
             Log.e(TAG, "Could not read saved data", e)
             val kept = File(source.parentFile, "${source.name}.unreadable-${System.currentTimeMillis()}")
             val moved = source.renameTo(kept) || runCatching { source.copyTo(kept); true }.getOrDefault(false)
-            _loadProblem.value = if (moved) {
-                "Hourglass couldn't read its saved data, so it started fresh. The old file was kept (${kept.name}) " +
-                    "so it can be recovered."
-            } else {
-                "Hourglass couldn't read its saved data, so it started fresh."
-            }
+            _loadProblem.value = LoadProblem.Unreadable(keptAs = kept.name.takeIf { moved })
             AppData()
         }
     }
@@ -174,14 +168,12 @@ class Repository(
         File(f.path + TMP).delete()
     }
 
-    private fun describe(error: Exception): String {
+    private fun describe(error: Exception): SaveProblem {
         val text = (error.message ?: "").lowercase()
-        return if (error is KeyUnavailableException) {
-            "The phone's secure key storage didn't respond."
-        } else if ("enospc" in text || "no space" in text) {
-            "Your phone is out of storage space."
-        } else {
-            "The phone's storage didn't accept the change."
+        return when {
+            error is KeyUnavailableException -> SaveProblem.KEY_STORAGE
+            "enospc" in text || "no space" in text -> SaveProblem.NO_SPACE
+            else -> SaveProblem.STORAGE
         }
     }
 
@@ -190,4 +182,25 @@ class Repository(
         private const val TMP = ".tmp"
         fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(16)
     }
+}
+
+/** Why the latest changes couldn't be saved. The screens put it into words. */
+enum class SaveProblem {
+    /** The phone's secure key storage didn't respond. */
+    KEY_STORAGE,
+
+    /** The phone is out of storage space. */
+    NO_SPACE,
+
+    /** The phone's storage didn't accept the change. */
+    STORAGE,
+}
+
+/** Why the saved data couldn't be opened at start-up. */
+sealed interface LoadProblem {
+    /** The key couldn't be unlocked just now; the data is untouched and nothing is saved. */
+    data object Locked : LoadProblem
+
+    /** The data couldn't be read, so the app started fresh; the old file was kept as [keptAs] if it could be. */
+    data class Unreadable(val keptAs: String?) : LoadProblem
 }

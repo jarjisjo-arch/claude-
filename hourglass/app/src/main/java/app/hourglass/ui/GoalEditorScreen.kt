@@ -211,6 +211,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 repeat(GoalPalette.size) { i ->
                     val selected = i == draft.colorIndex
+                    val colorName = stringResource(GoalPalette.nameRes(i))
                     Box(
                         Modifier
                             .weight(1f)
@@ -218,7 +219,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                             .clip(CircleShape)
                             .clickable(role = Role.RadioButton, onClickLabel = stringResource(R.string.pick_color)) { change(draft.copy(colorIndex = i)) }
                             .semantics {
-                                contentDescription = GoalPalette.name(i)
+                                contentDescription = colorName
                                 this.selected = selected
                             }
                             .then(if (selected) Modifier.border(2.dp, c.text, CircleShape) else Modifier)

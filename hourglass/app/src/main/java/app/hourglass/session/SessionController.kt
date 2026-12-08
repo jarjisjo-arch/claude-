@@ -3,6 +3,7 @@ package app.hourglass.session
 import android.content.Context
 import android.widget.Toast
 import app.hourglass.Graph
+import app.hourglass.R
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
@@ -135,7 +136,7 @@ object SessionController {
         val session = saved
         if (session == null) {
             if (hadSession) {
-                Toast.makeText(ctx.applicationContext, "Sessions under a minute aren't saved.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx.applicationContext, ctx.getString(R.string.too_short_not_saved), Toast.LENGTH_SHORT).show()
             }
         } else if (reason != StopReason.IN_APP) {
             data.goal(session.goalId)?.let { goal ->

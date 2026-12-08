@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +73,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import app.hourglass.R
 import app.hourglass.ui.theme.Hg
 import app.hourglass.ui.theme.OnGoalColor
 
@@ -514,7 +516,7 @@ fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
 fun TopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    backDescription: String = "Back",
+    backDescription: String = stringResource(R.string.back),
     backIcon: ImageVector = HgIcons.Back,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -666,7 +668,7 @@ fun HgDialog(
     title: String,
     confirmLabel: String,
     onConfirm: () -> Unit,
-    dismissLabel: String? = "Cancel",
+    dismissLabel: String? = stringResource(R.string.cancel),
     onDismissButton: () -> Unit = onDismiss,
     icon: ImageVector? = null,
     danger: Boolean = false,

@@ -9,6 +9,7 @@ import android.os.Build
 import android.service.notification.Condition
 import android.service.notification.ZenPolicy
 import android.util.Log
+import app.hourglass.R
 import app.hourglass.data.FocusConfig
 import app.hourglass.data.People
 import app.hourglass.ui.MainActivity
@@ -35,7 +36,7 @@ object QuietMode {
             val id = ensureRule(ctx, policyFor(focus))
             nm(ctx).setAutomaticZenRuleState(
                 id,
-                Condition(conditionId(ctx), "Focusing on $goalName", Condition.STATE_TRUE),
+                Condition(conditionId(ctx), ctx.getString(R.string.focusing_on_x, goalName), Condition.STATE_TRUE),
             )
             true
         } catch (e: Exception) {

@@ -2,6 +2,7 @@ package app.hourglass.session
 
 import android.content.Context
 import app.hourglass.Graph
+import app.hourglass.R
 import app.hourglass.data.Goal
 import app.hourglass.logic.HOUR
 import app.hourglass.logic.Pace
@@ -57,12 +58,12 @@ object Reminders {
                     WeekResult.MINIMUM -> "◐"
                     else -> "✗"
                 }
-                "$mark ${goal.name}: ${formatDuration(done)} of ${formatDuration(target.targetMs)}"
+                "$mark " + ctx.getString(R.string.summary_line, goal.name, formatDuration(done), formatDuration(target.targetMs))
             }
             val title = if (reached == goalsLastWeek.size) {
-                "Last week: every goal reached 🎉"
+                ctx.getString(R.string.summary_all_reached)
             } else {
-                "Last week: $reached of ${goalsLastWeek.size} goals reached"
+                ctx.getString(R.string.summary_reached_of, reached, goalsLastWeek.size)
             }
             Notifier.showWeeklySummary(ctx, title, lines)
             repo.update { it.copy(lastSummaryWeek = lastWeekKey) }

@@ -31,9 +31,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.firstDayOf
@@ -79,7 +81,7 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                HgIconButton(HgIcons.ExpandMore, "Back to your goals", nav.back)
+                HgIconButton(HgIcons.ExpandMore, stringResource(R.string.back_to_goals), nav.back)
                 Spacer(Modifier.weight(1f))
                 SessionStatusPill(active, now, goal)
             }
@@ -103,7 +105,7 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
                 color = c.text,
             )
             Text(
-                if (remaining > 0) "left this week" else "extra this week · goal reached 🎉",
+                stringResource(if (remaining > 0) R.string.left_this_week else R.string.extra_this_week),
                 style = Hg.type.bodyLarge,
                 color = c.textSecondary,
             )
@@ -127,14 +129,14 @@ private fun PauseAndStop(running: Boolean, color: Color) {
     val context = LocalContext.current
     Row(horizontalArrangement = Arrangement.spacedBy(44.dp), verticalAlignment = Alignment.Top) {
         BigRoundButton(
-            label = if (running) "Pause" else "Resume",
+            label = stringResource(if (running) R.string.pause else R.string.resume),
             icon = if (running) HgIcons.Pause else HgIcons.Play,
             fill = Hg.colors.raised,
             content = Hg.colors.text,
             onClick = { if (running) SessionController.pause(context) else SessionController.resume(context) },
         )
         BigRoundButton(
-            label = "Stop",
+            label = stringResource(R.string.stop),
             icon = HgIcons.Stop,
             fill = color,
             content = OnGoalColor,

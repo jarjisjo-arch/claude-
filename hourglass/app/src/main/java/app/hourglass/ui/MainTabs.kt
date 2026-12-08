@@ -40,14 +40,18 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.logic.firstDayOf
+import app.hourglass.logic.formatNumber
 import app.hourglass.logic.groupTasks
 import app.hourglass.logic.toDate
 import app.hourglass.ui.theme.Hg
@@ -137,9 +141,9 @@ private fun NavDock(selected: Int, onSelect: (Int) -> Unit, tasksBadge: Int, mod
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockItem("Week", HgIcons.Hourglass, selected == TAB_WEEK) { onSelect(TAB_WEEK) }
-        DockItem("Tasks", HgIcons.Checklist, selected == TAB_TASKS, badge = tasksBadge) { onSelect(TAB_TASKS) }
-        DockItem("Review", HgIcons.Chart, selected == TAB_REVIEW) { onSelect(TAB_REVIEW) }
+        DockItem(stringResource(R.string.tab_week), HgIcons.Hourglass, selected == TAB_WEEK) { onSelect(TAB_WEEK) }
+        DockItem(stringResource(R.string.tasks), HgIcons.Checklist, selected == TAB_TASKS, badge = tasksBadge) { onSelect(TAB_TASKS) }
+        DockItem(stringResource(R.string.tab_review), HgIcons.Chart, selected == TAB_REVIEW) { onSelect(TAB_REVIEW) }
     }
 }
 
@@ -160,11 +164,12 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, badge:
         Box {
             Icon(icon, null, Modifier.size(20.dp), tint = content)
             if (badge > 0) {
+                val badgeText = pluralStringResource(R.plurals.n_due_today, badge, badge)
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
                         .offset(x = 9.dp, y = (-7).dp)
-                        .clearAndSetSemantics { contentDescription = "$badge due today" }
+                        .clearAndSetSemantics { contentDescription = badgeText }
                         .heightIn(min = 17.dp)
                         .widthIn(min = 17.dp)
                         // On the filled pill, the badge flips to the pill's text color so it stays readable.
@@ -174,7 +179,7 @@ private fun DockItem(label: String, icon: ImageVector, selected: Boolean, badge:
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        "$badge",
+                        formatNumber(badge.toLong()),
                         color = if (selected) c.primary else OnGoalColor,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,

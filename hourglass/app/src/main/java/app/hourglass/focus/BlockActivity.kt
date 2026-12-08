@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.logic.formatClock
 import app.hourglass.ui.AppLanguage
 import app.hourglass.ui.ButtonSize
@@ -113,7 +115,8 @@ internal fun LiveBlockScreen(pkg: String?, onHome: () -> Unit, onOpenHourglass: 
     val context = LocalContext.current
     val now = rememberNow(fast = true)
     val rules = FocusRules.current(context)
-    val appName = remember(pkg) { pkg?.let { AppCatalog.label(context, it) } ?: "This app" }
+    val fallbackName = stringResource(R.string.this_app)
+    val appName = remember(pkg, fallbackName) { pkg?.let { AppCatalog.label(context, it) } ?: fallbackName }
     BlockScreen(
         appName = appName,
         goalName = rules?.goalName,
@@ -159,9 +162,9 @@ internal fun BlockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             when {
-                !stillBlocked -> Pill("Session paused or over", PillTone.Muted)
-                locked -> Pill("Locked session", PillTone.Sand, icon = HgIcons.Lock)
-                else -> Pill("Focusing", PillTone.Good, dot = true)
+                !stillBlocked -> Pill(stringResource(R.string.session_paused_or_over), PillTone.Muted)
+                locked -> Pill(stringResource(R.string.locked_session), PillTone.Sand, icon = HgIcons.Lock)
+                else -> Pill(stringResource(R.string.focusing), PillTone.Good, dot = true)
             }
             Gap(24.dp)
             Glass(
@@ -178,14 +181,14 @@ internal fun BlockScreen(
             if (timeLeft != null) {
                 FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.displayLarge, color = c.text)
                 Text(
-                    if (locked) "until $appName opens again" else "left in this session",
+                    if (locked) stringResource(R.string.until_x_opens, appName) else stringResource(R.string.left_in_session),
                     style = Hg.type.bodyMedium,
                     color = c.textSecondary,
                 )
                 Gap(20.dp)
             }
             Text(
-                if (stillBlocked) "$appName is blocked" else "$appName is open again",
+                if (stillBlocked) stringResource(R.string.x_is_blocked, appName) else stringResource(R.string.x_is_open_again, appName),
                 style = Hg.type.titleMedium,
                 color = c.text,
                 textAlign = TextAlign.Center,
@@ -193,12 +196,11 @@ internal fun BlockScreen(
             Gap(10.dp)
             Text(
                 when {
-                    !stillBlocked -> "Your focus session ended or is paused."
-                    goalName == null -> "You're in a focus session."
-                    locked && timeLeft != null ->
-                        "You're focusing on $goalName, and this session is locked. $appName opens again when the time is up."
-                    timeLeft != null -> "You're focusing on $goalName. Back to it?"
-                    else -> "You're focusing on $goalName. It opens again when you pause or stop the session."
+                    !stillBlocked -> stringResource(R.string.block_ended)
+                    goalName == null -> stringResource(R.string.block_in_session)
+                    locked && timeLeft != null -> stringResource(R.string.block_locked, goalName, appName)
+                    timeLeft != null -> stringResource(R.string.block_back_to_it, goalName)
+                    else -> stringResource(R.string.block_until_pause, goalName)
                 },
                 style = Hg.type.bodyLarge,
                 textAlign = TextAlign.Center,
@@ -206,9 +208,9 @@ internal fun BlockScreen(
                 modifier = Modifier.widthIn(max = 360.dp),
             )
             Gap(32.dp)
-            HgButton("Go to home screen", onClick = onHome, icon = HgIcons.Phone, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp))
+            HgButton(stringResource(R.string.go_home_screen), onClick = onHome, icon = HgIcons.Phone, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp))
             Gap(8.dp)
-            HgButton("Open Hourglass", onClick = onOpenHourglass, style = ButtonStyle.Ghost, size = ButtonSize.M, icon = HgIcons.Hourglass)
+            HgButton(stringResource(R.string.open_hourglass), onClick = onOpenHourglass, style = ButtonStyle.Ghost, size = ButtonSize.M, icon = HgIcons.Hourglass)
         }
     }
 }
