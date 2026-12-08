@@ -1,5 +1,6 @@
 package app.hourglass.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -48,6 +49,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -57,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
 import app.hourglass.data.TaskDraft
@@ -66,10 +69,10 @@ import app.hourglass.logic.RepeatChoice
 import app.hourglass.logic.TaskGroups
 import app.hourglass.logic.deadline
 import app.hourglass.logic.firstDayOf
+import app.hourglass.logic.formatNumber
 import app.hourglass.logic.groupTasks
 import app.hourglass.logic.noDate
 import app.hourglass.logic.onDay
-import app.hourglass.logic.plural
 import app.hourglass.logic.repeatChoice
 import app.hourglass.logic.repeatSentence
 import app.hourglass.logic.repeating
@@ -129,21 +132,21 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
         item(key = "add") { AddTaskRow(onClick = { editing = NEW_TASK }) }
 
         val sections = listOf(
-            Triple("Overdue", groups.overdue, true),
-            Triple("Today", groups.today, false),
-            Triple("This week", groups.thisWeek, false),
-            Triple("Later", groups.later, false),
-            Triple("Someday", groups.someday, false),
+            Triple(R.string.overdue, groups.overdue, true),
+            Triple(R.string.today, groups.today, false),
+            Triple(R.string.this_week, groups.thisWeek, false),
+            Triple(R.string.later_section, groups.later, false),
+            Triple(R.string.someday, groups.someday, false),
         )
         sections.forEach { (title, tasks, late) ->
             if (tasks.isNotEmpty()) {
-                item(key = "section-$title") { SectionTitle(title, tasks.size, late, Modifier.animateItem()) }
+                item(key = "section-$title") { SectionTitle(stringResource(title), tasks.size, late, Modifier.animateItem()) }
                 items(tasks, key = { it.id }) { task ->
                     val goal = data.goal(task.goalId)
                     TaskRow(
                         task = task,
                         goal = goal,
-                        meta = taskMeta(task, goal, today, firstDay, showDate = title != "Today"),
+                        meta = taskMeta(task, goal, today, firstDay, showDate = title != R.string.today),
                         late = late,
                         canStart = data.active == null,
                         onToggle = { TaskActions.setDone(context, task.id, done = true) },
@@ -171,12 +174,12 @@ fun TasksScreen(data: AppData, now: Long, nav: Nav) {
                     ) {
                         Icon(HgIcons.CheckCircle, null, Modifier.size(18.dp), tint = c.good)
                         Spacer(Modifier.width(8.dp))
-                        Text("Done (${groups.done.size})", style = Hg.type.labelLarge, color = c.textSecondary)
+                        Text(stringResource(R.string.done_count, groups.done.size), style = Hg.type.labelLarge, color = c.textSecondary)
                         Spacer(Modifier.width(4.dp))
                         Icon(if (showDone) HgIcons.ExpandLess else HgIcons.ExpandMore, null, Modifier.size(18.dp), tint = c.textTertiary)
                     }
                     Spacer(Modifier.weight(1f))
-                    if (showDone) LinkButton("Clear done", onClick = { TaskActions.clearDone(context) }, color = c.textSecondary)
+                    if (showDone) LinkButton(stringResource(R.string.clear_done), onClick = { TaskActions.clearDone(context) }, color = c.textSecondary)
                 }
             }
             if (showDone) {
@@ -231,16 +234,17 @@ private fun TasksHeader(today: LocalDate, groups: TaskGroups, anyOpen: Boolean, 
     Column(Modifier.padding(bottom = 10.dp)) {
         Text(formatWeekdayDate(today).uppercase(), style = Hg.type.overline, color = c.textSecondary)
         Gap(6.dp)
-        Text("Tasks", style = Hg.type.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.tasks), style = Hg.type.titleLarge, color = c.text, modifier = Modifier.semantics { heading() })
         Gap(4.dp)
-        Text(headerText(groups.dueNowCount, groups.thisWeek.size, anyOpen), style = Hg.type.bodyMedium, color = c.textSecondary)
+        Text(headerText(resources(), groups.dueNowCount, groups.thisWeek.size, anyOpen), style = Hg.type.bodyMedium, color = c.textSecondary)
         // Today's tasks as sand: how many of them are ticked off.
         val total = doneToday + groups.dueNowCount
         if (total > 0) {
             Gap(16.dp)
+            val description = stringResource(R.string.x_of_y_done_today, doneToday, total)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$doneToday of $total done today" },
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description },
             ) {
                 SandBar(
                     progress = doneToday.toFloat() / total,
@@ -248,7 +252,7 @@ private fun TasksHeader(today: LocalDate, groups: TaskGroups, anyOpen: Boolean, 
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
-                Text("$doneToday/$total", style = Hg.type.labelMedium, color = c.textSecondary)
+                Text("${formatNumber(doneToday.toLong())}/${formatNumber(total.toLong())}", style = Hg.type.labelMedium, color = c.textSecondary)
             }
         }
     }
@@ -273,7 +277,7 @@ private fun AddTaskRow(onClick: () -> Unit) {
             Icon(HgIcons.Add, null, Modifier.size(20.dp), tint = c.onPrimary)
         }
         Spacer(Modifier.width(14.dp))
-        Text("Add a task", style = Hg.type.bodyLarge, color = c.textSecondary)
+        Text(stringResource(R.string.add_a_task), style = Hg.type.bodyLarge, color = c.textSecondary)
     }
 }
 
@@ -287,26 +291,30 @@ private fun SectionTitle(text: String, count: Int, late: Boolean, modifier: Modi
         }
         Text(text, style = Hg.type.titleSmall, color = if (late) c.warn else c.text, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.width(8.dp))
-        Text(count.toString(), style = Hg.type.labelMedium, color = c.textTertiary)
+        Text(formatNumber(count.toLong()), style = Hg.type.labelMedium, color = c.textTertiary)
     }
 }
 
-private fun headerText(dueNow: Int, thisWeek: Int, anyOpen: Boolean): String = buildString {
+private fun headerText(res: Resources, dueNow: Int, thisWeek: Int, anyOpen: Boolean): String = buildString {
     append(
         when (dueNow) {
-            0 -> if (anyOpen) "Nothing due today" else "All clear"
-            else -> "${plural(dueNow, "task")} to do today"
+            0 -> res.getString(if (anyOpen) R.string.nothing_due_today else R.string.all_clear)
+            else -> res.getQuantityString(R.plurals.tasks_to_do_today, dueNow, dueNow)
         },
     )
-    if (thisWeek > 0) append(if (dueNow > 0) " · $thisWeek more this week" else " · ${plural(thisWeek, "task")} this week")
+    if (thisWeek > 0) {
+        append(" · ")
+        append(res.getQuantityString(if (dueNow > 0) R.plurals.more_this_week else R.plurals.tasks_this_week, thisWeek, thisWeek))
+    }
 }
 
 /** "Any day this week", "Next week", "Week of 4 Jan": the week a whole-week task is for. */
+@Composable
 private fun weekLabel(weeksFromNow: Long, deadline: LocalDate, today: LocalDate, firstDay: DayOfWeek): String = when (weeksFromNow) {
-    0L -> if (deadline == today) "Last day of the week" else "Any day this week"
-    1L -> "Next week"
-    -1L -> "Last week"
-    else -> "Week of ${formatDayMonth(weekStartOf(deadline, firstDay))}"
+    0L -> stringResource(if (deadline == today) R.string.last_day_of_week else R.string.any_day_this_week)
+    1L -> stringResource(R.string.next_week_label)
+    -1L -> stringResource(R.string.last_week)
+    else -> stringResource(R.string.week_of_x, formatDayMonth(weekStartOf(deadline, firstDay)))
 }
 
 /** One small fact under a task's title: when it's due, how it repeats, or its goal. */
@@ -324,16 +332,16 @@ private fun taskMeta(task: TaskItem, goal: Goal?, today: LocalDate, firstDay: Da
         } else if (deadline != null) {
             if (showDate) {
                 val day = when (deadline) {
-                    today -> "Today"
-                    today.plusDays(1) -> "Tomorrow"
-                    today.minusDays(1) -> "Yesterday"
+                    today -> stringResource(R.string.today)
+                    today.plusDays(1) -> stringResource(R.string.tomorrow)
+                    today.minusDays(1) -> stringResource(R.string.yesterday)
                     else -> formatWeekdayDate(deadline)
                 }
                 add(Meta(day, HgIcons.Event, warn = late))
             }
             task.dueMinute?.let { add(Meta(minuteOfDayText(context, it), HgIcons.Bell, warn = late)) }
         }
-        task.repeat?.shortText(firstDay)?.let { add(Meta(it, HgIcons.Repeat)) }
+        task.repeat?.shortText(resources(), firstDay)?.let { add(Meta(it, HgIcons.Repeat)) }
         goal?.let { add(Meta(it.displayName(), dot = GoalPalette.color(it.colorIndex))) }
     }
 }
@@ -406,7 +414,7 @@ private fun TaskRow(
             Spacer(Modifier.width(8.dp))
             HgIconButton(
                 HgIcons.Play,
-                "Start ${goal.name}",
+                stringResource(R.string.start_x, goal.name),
                 onClick = onStart,
                 size = 40.dp,
                 iconSize = 16.dp,
@@ -445,13 +453,13 @@ private fun EmptyTasks(allDone: Boolean) {
             Icon(if (allDone) HgIcons.Sparkles else HgIcons.Checklist, null, Modifier.size(38.dp), tint = c.accent)
         }
         Gap(18.dp)
-        Text(if (allDone) "All done" else "Nothing to do yet", style = Hg.type.titleMedium, color = c.text, textAlign = TextAlign.Center)
+        Text(stringResource(if (allDone) R.string.all_done else R.string.nothing_to_do_yet), style = Hg.type.titleMedium, color = c.text, textAlign = TextAlign.Center)
         Gap(8.dp)
         Text(
             if (allDone) {
-                "Everything on your list is ticked off. Enjoy the quiet."
+                stringResource(R.string.all_done_text)
             } else {
-                "Add the small steps that move your goals forward, like \"Read chapter 4\". A time on a task reminds you."
+                stringResource(R.string.no_tasks_text)
             },
             style = Hg.type.bodyMedium,
             color = c.textSecondary,
@@ -460,13 +468,16 @@ private fun EmptyTasks(allDone: Boolean) {
     }
 }
 
-private fun repeatChoiceLabel(choice: RepeatChoice): String = when (choice) {
-    RepeatChoice.NEVER -> "Never"
-    RepeatChoice.DAY -> "Every day"
-    RepeatChoice.DAYS -> "Pick days"
-    RepeatChoice.WEEK -> "Every week"
-    RepeatChoice.MONTH -> "Every month"
-}
+@Composable
+private fun repeatChoiceLabel(choice: RepeatChoice): String = stringResource(
+    when (choice) {
+        RepeatChoice.NEVER -> R.string.repeat_never
+        RepeatChoice.DAY -> R.string.every_day
+        RepeatChoice.DAYS -> R.string.pick_days
+        RepeatChoice.WEEK -> R.string.every_week
+        RepeatChoice.MONTH -> R.string.every_month
+    },
+)
 
 private fun TaskItem.toDraft() =
     TaskDraft(title = title, dueEpochDay = dueEpochDay, dueMinute = dueMinute, goalId = goalId, wholeWeek = wholeWeek, repeat = repeat)
@@ -515,47 +526,47 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                 .navigationBarsPadding()
                 .imePadding(),
         ) {
-            Text(if (existing == null) "New task" else "Edit task", style = Hg.type.titleMedium, color = c.text)
+            Text(stringResource(if (existing == null) R.string.new_task else R.string.edit_task), style = Hg.type.titleMedium, color = c.text)
             Gap(18.dp)
             HgTextField(
                 value = draft.title,
                 onValueChange = { draft = draft.copy(title = it.take(200)) },
-                label = "What do you need to do?",
+                label = stringResource(R.string.what_to_do),
                 modifier = Modifier.focusRequester(titleFocus),
             )
             if (existing == null) LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
 
-            SheetLabel("When")
+            SheetLabel(stringResource(R.string.when_label))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val due = draft.dueEpochDay
                 val weeks = draft.weeksFromNow(today, firstDay) // only for "any day of a week"
                 val onADay = due != null && !draft.wholeWeek
-                HgChip("Today", selected = onADay && due == todayDay, onClick = { draft = draft.onDay(today) })
-                HgChip("Tomorrow", selected = onADay && due == todayDay + 1, onClick = { draft = draft.onDay(today.plusDays(1)) })
-                HgChip("This week", selected = weeks == 0L, onClick = { draft = draft.thisWeek(today, firstDay) })
+                HgChip(stringResource(R.string.today), selected = onADay && due == todayDay, onClick = { draft = draft.onDay(today) })
+                HgChip(stringResource(R.string.tomorrow), selected = onADay && due == todayDay + 1, onClick = { draft = draft.onDay(today.plusDays(1)) })
+                HgChip(stringResource(R.string.this_week), selected = weeks == 0L, onClick = { draft = draft.thisWeek(today, firstDay) })
                 val otherWeek = weeks != null && weeks != 0L
                 val otherDay = onADay && due != todayDay && due != todayDay + 1
                 HgChip(
                     when {
                         otherWeek -> weekLabel(weeks!!, draft.deadline(firstDay)!!, today, firstDay)
                         otherDay -> formatWeekdayDate(LocalDate.ofEpochDay(due!!))
-                        else -> "Pick a date"
+                        else -> stringResource(R.string.pick_a_date)
                     },
                     selected = otherDay || otherWeek,
                     icon = HgIcons.Event,
                     onClick = { pickDate = true },
                 )
-                HgChip("No date", selected = due == null, onClick = { draft = draft.noDate() })
+                HgChip(stringResource(R.string.no_date), selected = due == null, onClick = { draft = draft.noDate() })
             }
             if (draft.dueEpochDay != null && !draft.wholeWeek) {
                 Gap(12.dp)
                 val minute = draft.dueMinute
                 if (minute == null) {
-                    LinkButton("+ Add a reminder time", onClick = { pickTime = true })
+                    LinkButton(stringResource(R.string.add_reminder_time), onClick = { pickTime = true })
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         HgChip(
-                            "Reminder at ${minuteOfDayText(context, minute)}",
+                            stringResource(R.string.reminder_at_x, minuteOfDayText(context, minute)),
                             selected = true,
                             icon = HgIcons.Bell,
                             onClick = { pickTime = true },
@@ -563,7 +574,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                         Spacer(Modifier.width(4.dp))
                         HgIconButton(
                             HgIcons.Close,
-                            "Remove the reminder",
+                            stringResource(R.string.remove_reminder),
                             onClick = { draft = draft.copy(dueMinute = null) },
                             style = IconButtonStyle.Plain,
                             size = 40.dp,
@@ -573,7 +584,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                 }
             }
 
-            SheetLabel("Repeat")
+            SheetLabel(stringResource(R.string.repeat_label))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 RepeatChoice.entries.forEach { choice ->
                     HgChip(
@@ -588,13 +599,13 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                 Gap(12.dp)
                 DaysPicker(rule.days, firstDay) { days -> draft = draft.withRepeatDays(days, today) }
             }
-            draft.repeatSentence(firstDay)?.let { sentence ->
+            draft.repeatSentence(resources(), firstDay)?.let { sentence ->
                 Gap(12.dp)
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(HgIcons.Repeat, null, Modifier.padding(top = 2.dp).size(16.dp), tint = c.accent)
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        "$sentence. Ticking it off moves it to " + if (draft.wholeWeek) "next week." else "the next date.",
+                        stringResource(if (draft.wholeWeek) R.string.repeat_moves_next_week else R.string.repeat_moves_next_date, sentence),
                         style = Hg.type.bodySmall,
                         color = c.textSecondary,
                     )
@@ -602,9 +613,9 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
             }
 
             if (data.goals.isNotEmpty()) {
-                SheetLabel("For a goal (optional)")
+                SheetLabel(stringResource(R.string.for_a_goal_optional))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HgChip("None", selected = draft.goalId == null, onClick = { draft = draft.copy(goalId = null) })
+                    HgChip(stringResource(R.string.no_goal), selected = draft.goalId == null, onClick = { draft = draft.copy(goalId = null) })
                     data.goals.forEach { g ->
                         HgChip(
                             g.displayName(),
@@ -620,7 +631,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (existing != null) {
                     HgButton(
-                        "Delete",
+                        stringResource(R.string.delete),
                         onClick = {
                             TaskActions.delete(context, existing.id)
                             onDismiss()
@@ -631,7 +642,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
                     Spacer(Modifier.width(10.dp))
                 }
                 HgButton(
-                    if (existing == null) "Add task" else "Save",
+                    stringResource(if (existing == null) R.string.add_task else R.string.save),
                     onClick = {
                         save()
                         onDismiss()
@@ -658,7 +669,7 @@ fun TaskSheet(existing: TaskItem?, data: AppData, today: LocalDate, onDismiss: (
     if (pickTime) {
         TimePickerDialog(
             minuteOfDay = draft.dueMinute ?: (18 * 60),
-            title = "Remind me at",
+            title = stringResource(R.string.remind_me_at),
             onPick = { minute ->
                 draft = draft.copy(dueMinute = minute)
                 pickTime = false

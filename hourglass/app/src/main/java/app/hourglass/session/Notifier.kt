@@ -20,7 +20,6 @@ import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatDuration
 import app.hourglass.logic.formatDurationRoundedUp
 import app.hourglass.logic.msInWeek
-import app.hourglass.logic.plural
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import app.hourglass.ui.MainActivity
@@ -48,18 +47,18 @@ object Notifier {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_SESSION, "Running session", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows the countdown while a session runs"
+                NotificationChannel(CH_SESSION, ctx.getString(R.string.ch_session), NotificationManager.IMPORTANCE_LOW).apply {
+                    description = ctx.getString(R.string.ch_session_desc)
                     setShowBadge(false)
                 },
-                NotificationChannel(CH_ALERTS, "Session alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "When a session's time is up or you reach a weekly goal"
+                NotificationChannel(CH_ALERTS, ctx.getString(R.string.ch_alerts), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = ctx.getString(R.string.ch_alerts_desc)
                 },
-                NotificationChannel(CH_TASKS, "Task reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "At the time you set on a task"
+                NotificationChannel(CH_TASKS, ctx.getString(R.string.ch_tasks), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = ctx.getString(R.string.ch_tasks_desc)
                 },
-                NotificationChannel(CH_REMINDERS, "Reminders", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "A nudge when a goal falls behind, and last week's results"
+                NotificationChannel(CH_REMINDERS, ctx.getString(R.string.ch_reminders), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = ctx.getString(R.string.ch_reminders_desc)
                 },
             ),
         )
@@ -105,7 +104,7 @@ object Notifier {
 
     /** Only used if app blocking ever runs without a session (it then stops at once). */
     fun focusPlaceholder(ctx: Context): Notification = base(ctx, CH_SESSION)
-        .setContentTitle("Hourglass focus mode")
+        .setContentTitle(ctx.getString(R.string.focus_placeholder_title))
         .setOngoing(true)
         .setSilent(true)
         .build()
@@ -128,13 +127,13 @@ object Notifier {
         val locked = active.isLocked(now)
         if (active.isRunning) {
             if (done < target) {
-                builder.setContentTitle("${goal.displayName()}: time left this week")
+                builder.setContentTitle(ctx.getString(R.string.n_time_left_week, goal.displayName()))
                     .setWhen(now + (target - done))
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setShowWhen(true)
             } else {
-                builder.setContentTitle("${goal.displayName()}: weekly goal reached 🎉")
+                builder.setContentTitle(ctx.getString(R.string.n_goal_reached, goal.displayName()))
                     .setWhen(now - active.elapsedMs(now))
                     .setUsesChronometer(true)
                     .setShowWhen(true)
@@ -142,34 +141,34 @@ object Notifier {
             val end = active.plannedEndAt()
             builder.setContentText(
                 when {
-                    end != null && locked -> "Locked until ${timeOfDay(ctx, end)}"
-                    end != null -> "Session ends at ${timeOfDay(ctx, end)}"
-                    else -> "Session started at ${timeOfDay(ctx, active.startedAt)} · no time limit"
+                    end != null && locked -> ctx.getString(R.string.locked_until, timeOfDay(ctx, end))
+                    end != null -> ctx.getString(R.string.n_session_ends_at, timeOfDay(ctx, end))
+                    else -> ctx.getString(R.string.n_session_started_no_limit, timeOfDay(ctx, active.startedAt))
                 },
             )
-            if (!locked) builder.addAction(0, "Pause", button(ctx, ActionReceiver.PAUSE))
+            if (!locked) builder.addAction(0, ctx.getString(R.string.pause), button(ctx, ActionReceiver.PAUSE))
         } else {
-            builder.setContentTitle("${goal.displayName()}: paused")
+            builder.setContentTitle(ctx.getString(R.string.n_paused, goal.displayName()))
                 .setShowWhen(false)
                 .setContentText(
-                    if (done < target) "${formatDuration(target - done)} left this week" else "Weekly goal reached",
+                    if (done < target) ctx.getString(R.string.n_left_this_week, formatDuration(target - done)) else ctx.getString(R.string.weekly_goal_reached),
                 )
-            builder.addAction(0, "Resume", button(ctx, ActionReceiver.RESUME))
+            builder.addAction(0, ctx.getString(R.string.resume), button(ctx, ActionReceiver.RESUME))
         }
-        if (!locked) builder.addAction(0, "Stop", button(ctx, ActionReceiver.STOP))
+        if (!locked) builder.addAction(0, ctx.getString(R.string.stop), button(ctx, ActionReceiver.STOP))
         return builder.build()
     }
 
     fun showSessionSaved(ctx: Context, goal: Goal, session: Session, doneMs: Long, targetMs: Long, completed: Boolean) {
         val title = if (completed) {
-            "Session complete: ${formatDuration(session.totalMs)} of ${goal.name}"
+            ctx.getString(R.string.n_session_complete, formatDuration(session.totalMs), goal.name)
         } else {
-            "Saved ${formatDuration(session.totalMs)} of ${goal.name}"
+            ctx.getString(R.string.n_saved_of, formatDuration(session.totalMs), goal.name)
         }
         val notification = base(ctx, if (completed) CH_ALERTS else CH_SESSION)
             .setColor(GoalPalette.argb(goal.colorIndex))
             .setContentTitle(title)
-            .setContentText("This week: ${formatDuration(doneMs)} of ${formatDuration(targetMs)}. Tap to add a note.")
+            .setContentText(ctx.getString(R.string.n_this_week_tap_note, formatDuration(doneMs), formatDuration(targetMs)))
             .setAutoCancel(true)
             .build()
         post(ctx, ID_SESSION_DONE, notification)
@@ -178,8 +177,8 @@ object Notifier {
     fun showGoalReached(ctx: Context, goal: Goal, targetMs: Long) {
         val notification = base(ctx, CH_ALERTS)
             .setColor(GoalPalette.argb(goal.colorIndex))
-            .setContentTitle("Weekly goal reached 🎉")
-            .setContentText("You've done ${formatDuration(targetMs)} of ${goal.name} this week. Anything more is a bonus.")
+            .setContentTitle(ctx.getString(R.string.weekly_goal_reached_party))
+            .setContentText(ctx.getString(R.string.n_goal_reached_text, formatDuration(targetMs), goal.name))
             .setAutoCancel(true)
             .build()
         post(ctx, ID_GOAL_REACHED_BASE + (goal.id.hashCode() and 0xffff), notification)
@@ -189,22 +188,26 @@ object Notifier {
         val builder = base(ctx, CH_REMINDERS).setAutoCancel(true)
         if (behind.size == 1) {
             val (goal, pace) = behind.first()
-            val text = "About ${formatDurationRoundedUp(pace.perDayMs)} a day for the next " +
-                "${plural(pace.daysLeft, "day")} gets you to ${formatDuration(pace.targetMs)}."
+            val text = ctx.resources.getQuantityString(
+                R.plurals.n_behind_text,
+                pace.daysLeft,
+                formatDurationRoundedUp(pace.perDayMs),
+                pace.daysLeft,
+                formatDuration(pace.targetMs),
+            )
             builder.setColor(GoalPalette.argb(goal.colorIndex))
-                .setContentTitle("You're ${formatDuration(-pace.diffMs)} behind on ${goal.name}")
+                .setContentTitle(ctx.getString(R.string.n_behind_title, formatDuration(-pace.diffMs), goal.name))
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         } else {
             val style = NotificationCompat.InboxStyle()
             behind.forEach { (goal, pace) ->
                 style.addLine(
-                    "${goal.name}: ${formatDuration(-pace.diffMs)} behind · about " +
-                        "${formatDurationRoundedUp(pace.perDayMs)} a day",
+                    ctx.getString(R.string.n_behind_line, goal.name, formatDuration(-pace.diffMs), formatDurationRoundedUp(pace.perDayMs)),
                 )
             }
-            builder.setContentTitle("${behind.size} goals are behind this week")
-                .setContentText(behind.joinToString { it.first.name })
+            builder.setContentTitle(ctx.resources.getQuantityString(R.plurals.n_goals_behind, behind.size, behind.size))
+                .setContentText(behind.joinToString(ctx.getString(R.string.list_separator)) { it.first.name })
                 .setStyle(style)
         }
         post(ctx, ID_BEHIND, builder.build())
@@ -233,16 +236,16 @@ object Notifier {
                 .putExtra(Alarms.EXTRA_GOAL, goal.id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val title = "Time for ${goal.displayName()}"
-        val text = if (remainingMs > 0) "${formatDuration(remainingMs)} left this week. Ready?" else "Ready to start?"
+        val title = ctx.getString(R.string.n_time_for, goal.displayName())
+        val text = if (remainingMs > 0) ctx.getString(R.string.n_left_ready, formatDuration(remainingMs)) else ctx.getString(R.string.n_ready_to_start)
         val notification = base(ctx, CH_ALERTS)
             .setColor(GoalPalette.argb(goal.colorIndex))
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(start)
             .setAutoCancel(true)
-            .addAction(0, "Start", start)
-            .addAction(0, "Later", later)
+            .addAction(0, ctx.getString(R.string.start), start)
+            .addAction(0, ctx.getString(R.string.later), later)
             .build()
         post(ctx, reminderId(goal.id), notification)
     }
@@ -273,11 +276,11 @@ object Notifier {
         )
         val builder = base(ctx, CH_TASKS)
             .setContentTitle(task.title)
-            .setContentText(goal?.let { "For ${it.displayName()}" } ?: "Task reminder")
+            .setContentText(goal?.let { ctx.getString(R.string.n_for_goal, it.displayName()) } ?: ctx.getString(R.string.n_task_reminder))
             .setContentIntent(open)
             .setAutoCancel(true)
-            .addAction(0, "Done", taskButton(ActionReceiver.TASK_DONE))
-            .addAction(0, "Later", taskButton(ActionReceiver.TASK_LATER))
+            .addAction(0, ctx.getString(R.string.done), taskButton(ActionReceiver.TASK_DONE))
+            .addAction(0, ctx.getString(R.string.later), taskButton(ActionReceiver.TASK_LATER))
         goal?.let { builder.setColor(GoalPalette.argb(it.colorIndex)) }
         post(ctx, taskNotificationId(task.id), builder.build())
     }
@@ -286,10 +289,9 @@ object Notifier {
 
     /** A save failed (usually a full phone). Removed again as soon as a save works. */
     fun showSaveProblem(ctx: Context) {
-        val text = "Your latest changes aren't saved yet, maybe because your phone is out of storage. " +
-            "Free up some space, then open Hourglass to save them."
+        val text = ctx.getString(R.string.n_save_problem_text)
         val notification = base(ctx, CH_ALERTS)
-            .setContentTitle("Hourglass couldn't save")
+            .setContentTitle(ctx.getString(R.string.n_save_problem_title))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)

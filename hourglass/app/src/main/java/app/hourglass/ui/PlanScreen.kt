@@ -1,5 +1,6 @@
 package app.hourglass.ui
 
+import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -37,6 +38,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.FreeTime
 import app.hourglass.data.FreeTimeMode
@@ -55,6 +58,8 @@ import app.hourglass.logic.WeekPlan
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.fitTargets
 import app.hourglass.logic.formatDuration
+import app.hourglass.logic.formatHours
+import app.hourglass.logic.formatNumber
 import app.hourglass.logic.weekPlan
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
@@ -93,7 +98,7 @@ fun PlanScreen(data: AppData, now: Long, nav: Nav) {
                 .padding(horizontal = 20.dp)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
         ) {
-            ScreenTitle("Your hours", subtitle = "Your free time this week, and how your goals share it.")
+            ScreenTitle(stringResource(R.string.your_hours), subtitle = stringResource(R.string.your_hours_sub))
             if (plan == null) {
                 Gap(8.dp)
                 FreeTimeInvite(onSet = { editFree = true })
@@ -103,25 +108,25 @@ fun PlanScreen(data: AppData, now: Long, nav: Nav) {
                 if (plan.shares.isEmpty()) {
                     Gap(14.dp)
                     HgCard {
-                        Text("No goals yet", style = Hg.type.titleSmall, color = c.text)
+                        Text(stringResource(R.string.no_goals_yet), style = Hg.type.titleSmall, color = c.text)
                         Gap(6.dp)
                         Text(
-                            "Add a goal, like Spanish or guitar, and you'll see here how your free time can be shared.",
+                            stringResource(R.string.plan_no_goals_text),
                             style = Hg.type.bodyMedium,
                             color = c.textSecondary,
                         )
                         Gap(14.dp)
-                        HgButton("Add a goal", onClick = { nav.editGoal(null) }, icon = HgIcons.Add, size = ButtonSize.M)
+                        HgButton(stringResource(R.string.add_a_goal), onClick = { nav.editGoal(null) }, icon = HgIcons.Add, size = ButtonSize.M)
                     }
                 } else {
-                    SectionHeader("How your week is shared")
+                    SectionHeader(stringResource(R.string.how_week_shared))
                     ShareCard(
                         plan = plan,
                         onFit = { fitting = true },
                         onSet = { id, minutes -> SessionController.setTargets(context, mapOf(id to minutes)) },
                         onType = { typeTargetFor = it },
                     )
-                    SectionHeader("Day by day")
+                    SectionHeader(stringResource(R.string.day_by_day))
                     DaysCard(plan)
                     DaysNote(plan)
                 }
@@ -143,7 +148,7 @@ fun PlanScreen(data: AppData, now: Long, nav: Nav) {
     val typing = plan?.shares?.firstOrNull { it.goal.id == typeTargetFor }
     if (typing != null) {
         MinutesDialog(
-            title = "${typing.goal.name} each week",
+            title = stringResource(R.string.name_each_week, typing.goal.name),
             initialMinutes = (typing.targetMs / MINUTE).toInt(),
             minMinutes = 5,
             maxHours = 168,
@@ -172,16 +177,15 @@ private fun FreeTimeInvite(onSet: () -> Unit) {
     HgCard {
         IconTile(HgIcons.Hourglass, tint = c.accent)
         Gap(14.dp)
-        Text("How much free time do you have?", style = Hg.type.titleSmall, color = c.text)
+        Text(stringResource(R.string.free_time_question), style = Hg.type.titleSmall, color = c.text)
         Gap(6.dp)
         Text(
-            "Tell Hourglass the hours you could give your goals each week, not counting work, school or sleep. " +
-                "It shows how your goals share them and plans each day.",
+            stringResource(R.string.free_time_invite_text),
             style = Hg.type.bodyMedium,
             color = c.textSecondary,
         )
         Gap(16.dp)
-        HgButton("Set my free time", onClick = onSet, icon = HgIcons.Clock, size = ButtonSize.M)
+        HgButton(stringResource(R.string.set_my_free_time), onClick = onSet, icon = HgIcons.Clock, size = ButtonSize.M)
     }
 }
 
@@ -191,25 +195,25 @@ private fun FreeTimeCard(plan: WeekPlan, firstDay: DayOfWeek, onEdit: () -> Unit
     HgCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Free this week", style = Hg.type.bodySmall, color = c.textSecondary)
+                Text(stringResource(R.string.free_this_week), style = Hg.type.bodySmall, color = c.textSecondary)
                 Gap(2.dp)
                 Text(formatDuration(plan.freeMs), style = Hg.type.titleLarge, color = c.text)
             }
-            HgButton("Change", onClick = onEdit, style = ButtonStyle.Secondary, size = ButtonSize.S, icon = HgIcons.Pen)
+            HgButton(stringResource(R.string.change), onClick = onEdit, style = ButtonStyle.Secondary, size = ButtonSize.S, icon = HgIcons.Pen)
         }
         Gap(8.dp)
-        Text(freeTimeSummary(plan.freeTime, firstDay), style = Hg.type.bodyMedium, color = c.textSecondary)
+        Text(freeTimeSummary(resources(), plan.freeTime, firstDay), style = Hg.type.bodyMedium, color = c.textSecondary)
         if (plan.today != null && !plan.days.first().isToday) {
             Gap(4.dp)
-            Text("${formatDuration(plan.freeLeftMs)} of it is still ahead, counting today.", style = Hg.type.bodySmall, color = c.textTertiary)
+            Text(stringResource(R.string.free_left_ahead, formatDuration(plan.freeLeftMs)), style = Hg.type.bodySmall, color = c.textTertiary)
         }
     }
 }
 
 /** "Mon–Fri 2h · Sat–Sun 4h", or "About 2h 35m a day". */
-internal fun freeTimeSummary(free: FreeTime, firstDay: DayOfWeek): String {
+internal fun freeTimeSummary(res: Resources, free: FreeTime, firstDay: DayOfWeek): String {
     if (free.mode == FreeTimeMode.WEEK_TOTAL) {
-        return "About ${formatDuration((free.weekMinutes / 7.0 * MINUTE).toLong() / (5 * MINUTE) * 5 * MINUTE)} a day"
+        return res.getString(R.string.about_a_day, formatDuration((free.weekMinutes / 7.0 * MINUTE).toLong() / (5 * MINUTE) * 5 * MINUTE))
     }
     val days = (0L..6L).map { firstDay.plus(it) }
     val runs = ArrayList<Pair<List<DayOfWeek>, Int>>()
@@ -223,7 +227,7 @@ internal fun freeTimeSummary(free: FreeTime, firstDay: DayOfWeek): String {
     }
     return runs.joinToString(" · ") { (run, minutes) ->
         val name = if (run.size == 1) shortDay(run.first()) else "${shortDay(run.first())}–${shortDay(run.last())}"
-        "$name ${if (minutes == 0) "none" else formatDuration(minutes * MINUTE)}"
+        if (minutes == 0) res.getString(R.string.day_none, name) else "$name ${formatDuration(minutes * MINUTE)}"
     }
 }
 
@@ -238,7 +242,7 @@ private fun ShareCard(plan: WeekPlan, onFit: () -> Unit, onSet: (String, Int) ->
             Text(formatDuration(plan.plannedMs), style = Hg.type.titleMedium, color = c.text)
             Spacer(Modifier.width(8.dp))
             Text(
-                "for goals, of ${formatDuration(plan.freeMs)} free",
+                stringResource(R.string.for_goals_of_free, formatDuration(plan.freeMs)),
                 style = Hg.type.bodyMedium,
                 color = c.textSecondary,
                 modifier = Modifier.padding(bottom = 3.dp),
@@ -249,14 +253,14 @@ private fun ShareCard(plan: WeekPlan, onFit: () -> Unit, onSet: (String, Int) ->
         Gap(12.dp)
         val leftover = abs(plan.unplannedMs)
         when {
-            leftover < 5 * MINUTE -> Pill("Your goals fit your free time exactly", PillTone.Good, icon = HgIcons.CheckCircle)
-            over -> Pill("${formatDuration(leftover)} more than your free time", PillTone.Warn, icon = HgIcons.Warning)
-            else -> Pill("${formatDuration(leftover)} still free", PillTone.Good, dot = true)
+            leftover < 5 * MINUTE -> Pill(stringResource(R.string.goals_fit_exactly), PillTone.Good, icon = HgIcons.CheckCircle)
+            over -> Pill(stringResource(R.string.more_than_free, formatDuration(leftover)), PillTone.Warn, icon = HgIcons.Warning)
+            else -> Pill(stringResource(R.string.still_free, formatDuration(leftover)), PillTone.Good, dot = true)
         }
         if (leftover >= 15 * MINUTE) {
             Gap(14.dp)
             HgButton(
-                "Fit goals to ${formatDuration(plan.freeMs)}",
+                stringResource(R.string.fit_goals_to, formatDuration(plan.freeMs)),
                 onClick = onFit,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.M,
@@ -283,11 +287,12 @@ private fun ShareBar(plan: WeekPlan) {
     val marker = c.text
     val track = c.track
     val gapColor = c.surface
+    val description = stringResource(R.string.share_bar_cd, formatDuration(plan.plannedMs), formatDuration(plan.freeMs))
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(14.dp)
-            .semantics { contentDescription = "${formatDuration(plan.plannedMs)} of ${formatDuration(plan.freeMs)} free time shared" },
+            .semantics { contentDescription = description },
     ) {
         val r = CornerRadius(size.height / 2, size.height / 2)
         drawRoundRect(track, cornerRadius = r)
@@ -321,7 +326,7 @@ private fun ShareRow(share: GoalShare, freeMs: Long, onSet: (Int) -> Unit, onTyp
         Column(Modifier.weight(1f)) {
             Text(goal.name, style = Hg.type.labelLarge, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (freeMs > 0) "$percent% of your free time" else "${formatDuration(share.doneMs)} done",
+                if (freeMs > 0) stringResource(R.string.percent_of_free, percent) else stringResource(R.string.x_done, formatDuration(share.doneMs)),
                 style = Hg.type.bodySmall,
                 color = c.textSecondary,
                 maxLines = 1,
@@ -346,26 +351,26 @@ private fun Stepper(minutes: Int, label: String, onChange: (Int) -> Unit, onType
     Row(verticalAlignment = Alignment.CenterVertically) {
         HgIconButton(
             HgIcons.Remove,
-            "Less time for $label",
+            stringResource(R.string.less_time_for, label),
             onClick = { onChange(((minutes - 1) / STEP_MINUTES * STEP_MINUTES).coerceAtLeast(min)) },
             size = 34.dp,
             enabled = minutes > min,
         )
         Text(
-            if (minutes == 0) "0h" else formatDuration(minutes * MINUTE),
+            if (minutes == 0) formatHours(0) else formatDuration(minutes * MINUTE),
             style = Hg.type.labelLarge,
             color = c.text,
             maxLines = 1,
             modifier = Modifier
                 .widthIn(min = 64.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button, onClickLabel = "Type the time for $label", onClick = onType)
+                .clickable(role = Role.Button, onClickLabel = stringResource(R.string.type_time_for, label), onClick = onType)
                 .padding(horizontal = 6.dp, vertical = 8.dp),
             textAlign = TextAlign.Center,
         )
         HgIconButton(
             HgIcons.Add,
-            "More time for $label",
+            stringResource(R.string.more_time_for, label),
             onClick = { onChange(((minutes / STEP_MINUTES + 1) * STEP_MINUTES).coerceAtMost(max)) },
             size = 34.dp,
             enabled = minutes < max,
@@ -401,7 +406,7 @@ private fun DayRow(day: PlanDay) {
                 color = if (day.isPast) c.textTertiary else c.text,
             )
             Text(
-                if (day.isToday) "Today" else day.date.dayOfMonth.toString(),
+                if (day.isToday) stringResource(R.string.today) else formatNumber(day.date.dayOfMonth.toLong()),
                 style = Hg.type.bodySmall,
                 color = if (day.isToday) c.accent else c.textTertiary,
             )
@@ -410,9 +415,9 @@ private fun DayRow(day: PlanDay) {
             when {
                 day.items.isEmpty() -> Text(
                     when {
-                        day.isPast -> "Nothing logged"
-                        day.freeMs == 0L -> "No free time · a day off"
-                        else -> "Nothing planned"
+                        day.isPast -> stringResource(R.string.nothing_logged)
+                        day.freeMs == 0L -> stringResource(R.string.no_free_time_day_off)
+                        else -> stringResource(R.string.nothing_planned)
                     },
                     style = Hg.type.bodyMedium,
                     color = c.textTertiary,
@@ -432,14 +437,14 @@ private fun DayRow(day: PlanDay) {
                         Spacer(Modifier.width(6.dp))
                         val done = item.ms > 0 && item.doneMs >= item.ms
                         Text(
-                            if (item.ms == 0L) "${formatDuration(item.doneMs)} done" else "${formatDuration(item.doneMs)} of ${formatDuration(item.ms)}",
+                            if (item.ms == 0L) stringResource(R.string.x_done, formatDuration(item.doneMs)) else stringResource(R.string.x_of_y, formatDuration(item.doneMs), formatDuration(item.ms)),
                             style = Hg.type.bodyMedium,
                             color = if (done) c.good else c.textSecondary,
                             maxLines = 1,
                         )
                         if (done) {
                             Spacer(Modifier.width(4.dp))
-                            Icon(HgIcons.Check, "done", Modifier.size(14.dp), tint = c.good)
+                            Icon(HgIcons.Check, stringResource(R.string.done_cd), Modifier.size(14.dp), tint = c.good)
                         }
                     }
                 }
@@ -468,7 +473,7 @@ private fun DayRow(day: PlanDay) {
                 },
             )
             Text(
-                if (day.freeMs == 0L) "no free time" else "of ${formatDuration(day.freeMs)}",
+                if (day.freeMs == 0L) stringResource(R.string.no_free_time) else stringResource(R.string.of_x, formatDuration(day.freeMs)),
                 style = Hg.type.bodySmall,
                 color = if (day.isOver) c.warn else c.textTertiary,
             )
@@ -503,13 +508,11 @@ private fun DaysNote(plan: WeekPlan) {
     val c = Hg.colors
     val text = when {
         plan.neededLeftMs > 0 && plan.freeLeftMs == 0L ->
-            "There's no free time left this week, so nothing more is planned. " +
-                "${formatDuration(plan.neededLeftMs)} of your goals is still to do."
+            stringResource(R.string.no_free_left_note, formatDuration(plan.neededLeftMs))
         plan.days.any { it.isOver } ->
-            "Days in orange ask for more than your free time. Fit your goals, or add free time."
-        plan.neededLeftMs == 0L -> "Every goal is done for this week. 🎉"
-        else -> "What's left of each goal is spread over the days by how much free time each has. " +
-            "Today's plan stays put while you work; anything it doesn't cover moves to later days."
+            stringResource(R.string.days_over_note)
+        plan.neededLeftMs == 0L -> stringResource(R.string.every_goal_done_week_party)
+        else -> stringResource(R.string.days_spread_note)
     }
     Text(text, style = Hg.type.bodySmall, color = c.textSecondary, modifier = Modifier.padding(top = 12.dp, start = 4.dp, end = 4.dp))
 }
@@ -522,20 +525,20 @@ internal fun FitDialog(plan: WeekPlan, onDismiss: () -> Unit, onApply: (Map<Stri
     val targets = fitTargets(plan.shares, freeMinutes, mode)
     HgDialog(
         onDismiss = onDismiss,
-        title = "Fit goals to ${formatDuration(plan.freeMs)}",
-        confirmLabel = "Apply",
+        title = stringResource(R.string.fit_goals_to, formatDuration(plan.freeMs)),
+        confirmLabel = stringResource(R.string.apply),
         onConfirm = { onApply(targets) },
         icon = HgIcons.Sparkles,
         text = {
             Column {
                 Text(
-                    "New weekly times for your goals, from this week on.",
+                    stringResource(R.string.fit_dialog_text),
                     style = Hg.type.bodyMedium,
                     color = c.textSecondary,
                 )
                 Gap(14.dp)
                 Segmented(
-                    options = listOf(FitMode.KEEP_BALANCE to "Keep balance", FitMode.SHARE_EVENLY to "Share evenly"),
+                    options = listOf(FitMode.KEEP_BALANCE to stringResource(R.string.keep_balance), FitMode.SHARE_EVENLY to stringResource(R.string.share_evenly)),
                     selected = mode,
                     onSelect = { mode = it },
                 )
@@ -577,7 +580,7 @@ internal fun MinutesDialog(
     HgDialog(
         onDismiss = onDismiss,
         title = title,
-        confirmLabel = "Save",
+        confirmLabel = stringResource(R.string.save),
         onConfirm = { onSave(minutes.coerceIn(minMinutes, maxHours * 60)) },
         confirmEnabled = minutes >= minMinutes && minutes <= maxHours * 60,
         text = { DurationFields(totalMinutes = minutes, onChange = { minutes = it }, maxHours = maxHours) },
@@ -600,16 +603,16 @@ private fun FreeTimeSheet(initial: FreeTime, firstDay: DayOfWeek, onDismiss: () 
                 .padding(horizontal = 24.dp)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 20.dp),
         ) {
-            Text("Your free time", style = Hg.type.titleMedium, color = c.text)
+            Text(stringResource(R.string.your_free_time), style = Hg.type.titleMedium, color = c.text)
             Gap(6.dp)
             Text(
-                "Hours you could give your goals: not work, school or sleep. A rough guess is fine.",
+                stringResource(R.string.free_time_sheet_text),
                 style = Hg.type.bodyMedium,
                 color = c.textSecondary,
             )
             Gap(18.dp)
             Segmented(
-                options = listOf(FreeTimeMode.EACH_DAY to "Day by day", FreeTimeMode.WEEK_TOTAL to "Weekly total"),
+                options = listOf(FreeTimeMode.EACH_DAY to stringResource(R.string.day_by_day), FreeTimeMode.WEEK_TOTAL to stringResource(R.string.weekly_total)),
                 selected = mode,
                 onSelect = { mode = it },
             )
@@ -636,7 +639,7 @@ private fun FreeTimeSheet(initial: FreeTime, firstDay: DayOfWeek, onDismiss: () 
                 }
             } else {
                 Gap(8.dp)
-                Text("Free hours in a whole week", style = Hg.type.labelLarge, color = c.text)
+                Text(stringResource(R.string.free_hours_whole_week), style = Hg.type.labelLarge, color = c.text)
                 Gap(10.dp)
                 DurationFields(totalMinutes = weekMinutes, onChange = { weekMinutes = it }, maxHours = 168)
             }
@@ -646,9 +649,9 @@ private fun FreeTimeSheet(initial: FreeTime, firstDay: DayOfWeek, onDismiss: () 
             ) {
                 Text(
                     if (mode == FreeTimeMode.EACH_DAY) {
-                        "${formatDuration(draft.weekTotalMinutes * MINUTE)} free in a week"
+                        stringResource(R.string.free_in_a_week, formatDuration(draft.weekTotalMinutes * MINUTE))
                     } else {
-                        "${freeTimeSummary(draft, firstDay)} · ${formatDuration(draft.weekTotalMinutes * MINUTE)} a week"
+                        stringResource(R.string.summary_a_week, freeTimeSummary(resources(), draft, firstDay), formatDuration(draft.weekTotalMinutes * MINUTE))
                     },
                     style = Hg.type.labelLarge,
                     color = c.text,
@@ -656,7 +659,7 @@ private fun FreeTimeSheet(initial: FreeTime, firstDay: DayOfWeek, onDismiss: () 
             }
             Gap(18.dp)
             HgButton(
-                "Save",
+                stringResource(R.string.save),
                 onClick = { onSave(draft) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = draft.weekTotalMinutes > 0,
@@ -666,7 +669,7 @@ private fun FreeTimeSheet(initial: FreeTime, firstDay: DayOfWeek, onDismiss: () 
 
     typingDay?.let { index ->
         MinutesDialog(
-            title = "Free on ${DayOfWeek.of(index + 1).getDisplayName(TextStyle.FULL, Locale.getDefault())}",
+            title = stringResource(R.string.free_on_day, DayOfWeek.of(index + 1).getDisplayName(TextStyle.FULL, Locale.getDefault())),
             initialMinutes = dayMinutes[index],
             minMinutes = 0,
             maxHours = 24,

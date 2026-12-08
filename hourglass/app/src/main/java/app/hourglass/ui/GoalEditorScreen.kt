@@ -1,5 +1,6 @@
 package app.hourglass.ui
 
+import android.content.res.Resources
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -60,6 +61,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -72,6 +75,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
 import app.hourglass.data.FocusConfig
@@ -85,7 +89,6 @@ import app.hourglass.focus.PermissionState
 import app.hourglass.logic.MINUTE
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatDuration
-import app.hourglass.logic.plural
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.weekOf
 import app.hourglass.session.SessionController
@@ -152,7 +155,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
     BackHandler { leave() }
 
     Column(Modifier.fillMaxSize().background(c.canvas)) {
-        TopBar(onBack = ::leave, backDescription = if (existing == null) "Save and go back" else "Back")
+        TopBar(onBack = ::leave, backDescription = if (existing == null) stringResource(R.string.save_and_go_back) else stringResource(R.string.back))
         Column(
             Modifier
                 .weight(1f)
@@ -161,14 +164,15 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 .padding(horizontal = 20.dp)
                 .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 40.dp),
         ) {
-            ScreenTitle(if (existing == null) "New goal" else "Edit goal")
+            ScreenTitle(if (existing == null) stringResource(R.string.new_goal) else stringResource(R.string.edit_goal))
             Gap(12.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val pickIconLabel = stringResource(R.string.pick_an_icon)
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(22.dp))
                         .clickable(role = Role.Button) { pickEmoji = true }
-                        .semantics { contentDescription = "Pick an icon" },
+                        .semantics { contentDescription = pickIconLabel },
                 ) {
                     if (draft.emoji.isBlank() && draft.name.isBlank()) {
                         Box(
@@ -183,27 +187,27 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 HgTextField(
                     value = draft.name,
                     onValueChange = { change(draft.copy(name = it.take(40))) },
-                    label = "Goal",
-                    placeholder = "e.g. Read a book",
+                    label = stringResource(R.string.goal_label),
+                    placeholder = stringResource(R.string.goal_placeholder),
                     singleLine = true,
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            SectionHeader("Time each week")
+            SectionHeader(stringResource(R.string.time_each_week))
             DurationFields(totalMinutes = draft.targetMinutes, onChange = { change(draft.copy(targetMinutes = it)) })
             if (draft.targetMinutes < 5) {
                 Gap(6.dp)
-                Text("Give it at least 5 minutes a week.", style = Hg.type.bodySmall, color = c.danger)
+                Text(stringResource(R.string.at_least_minutes_week, 5), style = Hg.type.bodySmall, color = c.danger)
             }
             Gap(12.dp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1, 3, 5, 10, 20).forEach { h ->
-                    HgChip("${h}h", selected = draft.targetMinutes == h * 60, onClick = { change(draft.copy(targetMinutes = h * 60)) })
+                    HgChip(formatDuration(h * 60 * MINUTE), selected = draft.targetMinutes == h * 60, onClick = { change(draft.copy(targetMinutes = h * 60)) })
                 }
             }
 
-            SectionHeader("Color")
+            SectionHeader(stringResource(R.string.color))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 repeat(GoalPalette.size) { i ->
                     val selected = i == draft.colorIndex
@@ -212,7 +216,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                             .weight(1f)
                             .aspectRatio(1f)
                             .clip(CircleShape)
-                            .clickable(role = Role.RadioButton, onClickLabel = "Pick color") { change(draft.copy(colorIndex = i)) }
+                            .clickable(role = Role.RadioButton, onClickLabel = stringResource(R.string.pick_color)) { change(draft.copy(colorIndex = i)) }
                             .semantics {
                                 contentDescription = GoalPalette.name(i)
                                 this.selected = selected
@@ -227,15 +231,15 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 }
             }
 
-            SectionHeader("Reminder")
+            SectionHeader(stringResource(R.string.reminder))
             val reminder = draft.reminder
             CardGroup {
                 SwitchRow(
-                    title = "Remind me to start",
+                    title = stringResource(R.string.remind_me_to_start),
                     subtitle = if (reminder?.enabled == true) {
-                        "${daysText(reminder.days, firstDay)} at ${minuteOfDayText(context, reminder.minuteOfDay)}"
+                        stringResource(R.string.days_at_time, daysText(resources(), reminder.days, firstDay), minuteOfDayText(context, reminder.minuteOfDay))
                     } else {
-                        "A notification on the days and at the time you choose"
+                        stringResource(R.string.reminder_off_subtitle)
                     },
                     icon = HgIcons.Bell,
                     checked = reminder?.enabled == true,
@@ -250,23 +254,23 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                         DaysPicker(reminder.days, firstDay) { days -> change(draft.copy(reminder = reminder.copy(days = days))) }
                         Gap(14.dp)
                         HgChip(
-                            "At ${minuteOfDayText(context, reminder.minuteOfDay)}",
+                            stringResource(R.string.at_time, minuteOfDayText(context, reminder.minuteOfDay)),
                             selected = false,
                             icon = HgIcons.Clock,
                             onClick = { pickTime = true },
                         )
                         if (reminder.days.isEmpty()) {
                             Gap(8.dp)
-                            Text("Pick at least one day.", style = Hg.type.bodySmall, color = c.danger)
+                            Text(stringResource(R.string.pick_one_day), style = Hg.type.bodySmall, color = c.danger)
                         }
                     }
                 }
             }
 
-            SectionHeader("Extras")
+            SectionHeader(stringResource(R.string.extras))
             ExpandableCard(
-                title = "Focus mode",
-                summary = focusSummary(draft.focus),
+                title = stringResource(R.string.focus_mode),
+                summary = focusSummary(resources(), draft.focus),
                 icon = HgIcons.Shield,
                 open = focusOpen,
                 onToggle = { focusOpen = !focusOpen },
@@ -282,15 +286,15 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             }
             Gap(12.dp)
             ExpandableCard(
-                title = "Minimum",
-                summary = draft.minimumMinutes?.let { "${formatDuration(it * MINUTE)} still counts as a good week" } ?: "Off",
+                title = stringResource(R.string.minimum),
+                summary = draft.minimumMinutes?.let { stringResource(R.string.minimum_summary, formatDuration(it * MINUTE)) } ?: stringResource(R.string.off),
                 icon = HgIcons.Target,
                 open = minimumOpen,
                 onToggle = { minimumOpen = !minimumOpen },
             ) {
                 SwitchRow(
-                    title = "Count a smaller amount as a win",
-                    subtitle = "Weeks where you reach it keep your streak going",
+                    title = stringResource(R.string.minimum_switch),
+                    subtitle = stringResource(R.string.minimum_switch_sub),
                     checked = draft.minimumMinutes != null,
                     padding = PaddingValues(vertical = 8.dp),
                     onChange = { on ->
@@ -306,7 +310,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             Gap(32.dp)
             if (existing == null) {
                 HgButton(
-                    "Create goal",
+                    stringResource(R.string.create_goal),
                     onClick = ::leave,
                     enabled = draft.isValid,
                     style = ButtonStyle.Goal,
@@ -316,7 +320,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 )
             } else {
                 HgButton(
-                    "Delete goal",
+                    stringResource(R.string.delete_goal),
                     onClick = { confirmDelete = true },
                     enabled = lockedUntil == null,
                     style = ButtonStyle.Danger,
@@ -326,7 +330,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
                 if (lockedUntil != null) {
                     Gap(10.dp)
                     Text(
-                        "You can delete this goal after its locked session ends at ${timeOfDay(lockedUntil)}.",
+                        stringResource(R.string.delete_after_locked, timeOfDay(lockedUntil)),
                         style = Hg.type.bodySmall,
                         color = c.textSecondary,
                         modifier = Modifier.padding(horizontal = 8.dp),
@@ -359,7 +363,7 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
     if (pickApps) {
         val blockMode = draft.focus.appMode == AppMode.BLOCK
         AppPickerDialog(
-            title = if (blockMode) "Apps to block" else "Apps allowed during sessions",
+            title = if (blockMode) stringResource(R.string.apps_to_block) else stringResource(R.string.apps_allowed_sessions),
             initial = if (blockMode) draft.focus.blockedApps else draft.focus.allowedApps,
             onDone = { picked ->
                 val focus = if (blockMode) draft.focus.copy(blockedApps = picked) else draft.focus.copy(allowedApps = picked)
@@ -373,10 +377,10 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
         val count = data.sessions.count { it.goalId == existing.id }
         HgDialog(
             onDismiss = { confirmDelete = false },
-            title = "Delete ${existing.name}?",
+            title = stringResource(R.string.delete_name_q, existing.name),
             icon = HgIcons.Delete,
             danger = true,
-            confirmLabel = "Delete",
+            confirmLabel = stringResource(R.string.delete),
             onConfirm = {
                 confirmDelete = false
                 SessionController.deleteGoal(context, existing.id)
@@ -384,8 +388,8 @@ fun GoalEditorScreen(goalId: String?, data: AppData, now: Long, nav: Nav) {
             },
             text = {
                 Text(
-                    if (count == 0) "This can't be undone."
-                    else "Its ${plural(count, "logged session")} will be deleted too. This can't be undone.",
+                    if (count == 0) stringResource(R.string.cant_be_undone)
+                    else pluralStringResource(R.plurals.delete_goal_sessions, count, count),
                     style = Hg.type.bodyMedium,
                 )
             },
@@ -407,25 +411,31 @@ private fun initialDraft(existing: Goal?, data: AppData, now: Long): GoalDraft {
     )
 }
 
-private fun focusSummary(focus: FocusConfig): String {
+private fun focusSummary(res: Resources, focus: FocusConfig): String {
     val parts = buildList {
         when (focus.appMode) {
             AppMode.OFF -> Unit
-            AppMode.BLOCK -> add(if (focus.blockedApps.isEmpty()) "No apps picked yet" else "Blocks ${plural(focus.blockedApps.size, "app")}")
-            AppMode.ALLOW_ONLY -> add("Only ${plural(focus.allowedApps.size, "app")} allowed")
+            AppMode.BLOCK -> add(
+                if (focus.blockedApps.isEmpty()) {
+                    res.getString(R.string.no_apps_picked)
+                } else {
+                    res.getQuantityString(R.plurals.blocks_apps, focus.blockedApps.size, focus.blockedApps.size)
+                },
+            )
+            AppMode.ALLOW_ONLY -> add(res.getQuantityString(R.plurals.only_apps_allowed, focus.allowedApps.size, focus.allowedApps.size))
         }
-        if (focus.quiet) add("Quiet mode")
-        if (focus.isOn && focus.lockSessions) add("Locked sessions")
+        if (focus.quiet) add(res.getString(R.string.quiet_mode))
+        if (focus.isOn && focus.lockSessions) add(res.getString(R.string.locked_sessions))
     }
-    return if (parts.isEmpty()) "Off · block distracting apps and silence calls" else parts.joinToString(" · ")
+    return if (parts.isEmpty()) res.getString(R.string.focus_off_summary) else parts.joinToString(" · ")
 }
 
-private fun daysText(days: List<Int>, firstDay: DayOfWeek): String {
-    if (days.size == 7) return "Every day"
-    if (days.isEmpty()) return "No days"
+private fun daysText(res: Resources, days: List<Int>, firstDay: DayOfWeek): String {
+    if (days.size == 7) return res.getString(R.string.every_day)
+    if (days.isEmpty()) return res.getString(R.string.no_days)
     val locale = Locale.getDefault()
     return (0L until 7L).map { firstDay.plus(it) }.filter { it.value in days }
-        .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) }
+        .joinToString(res.getString(R.string.list_separator)) { it.getDisplayName(TextStyle.SHORT, locale) }
 }
 
 fun minuteOfDayText(context: android.content.Context, minute: Int): String {
@@ -438,7 +448,7 @@ fun minuteOfDayText(context: android.content.Context, minute: Int): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TimePickerDialog(minuteOfDay: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, title: String = "Remind me at") {
+fun TimePickerDialog(minuteOfDay: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit, title: String = stringResource(R.string.remind_me_at)) {
     val context = LocalContext.current
     val c = Hg.colors
     val state = rememberTimePickerState(
@@ -450,7 +460,7 @@ fun TimePickerDialog(minuteOfDay: Int, onPick: (Int) -> Unit, onDismiss: () -> U
         onDismiss = onDismiss,
         title = title,
         icon = HgIcons.Clock,
-        confirmLabel = "OK",
+        confirmLabel = stringResource(R.string.ok),
         onConfirm = { onPick(state.hour * 60 + state.minute) },
         text = {
             TimePicker(
@@ -480,8 +490,8 @@ private fun EmojiPickerDialog(selected: String, onPick: (String) -> Unit, onDism
     val c = Hg.colors
     HgDialog(
         onDismiss = onDismiss,
-        title = "Pick an icon",
-        confirmLabel = "No icon",
+        title = stringResource(R.string.pick_an_icon),
+        confirmLabel = stringResource(R.string.no_icon),
         confirmStyle = ButtonStyle.Secondary,
         onConfirm = { onPick("") },
         text = {
@@ -525,7 +535,7 @@ private fun ExpandableCard(
                 Gap(2.dp)
                 Text(summary, style = Hg.type.bodySmall, color = c.textSecondary)
             }
-            Icon(HgIcons.ExpandMore, if (open) "Close" else "Open", Modifier.rotate(turn), tint = c.textTertiary)
+            Icon(HgIcons.ExpandMore, if (open) stringResource(R.string.close) else stringResource(R.string.open), Modifier.rotate(turn), tint = c.textTertiary)
         }
         AnimatedVisibility(open) {
             Column {
@@ -558,7 +568,7 @@ private fun FocusModeSettings(
                 Icon(HgIcons.Lock, null, Modifier.size(20.dp), tint = c.accent)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "This goal's session is locked until ${timeOfDay(lockedUntil)}. Changes here apply from the next session.",
+                    stringResource(R.string.goal_locked_until_changes, timeOfDay(lockedUntil)),
                     style = Hg.type.bodyMedium,
                     color = c.text,
                 )
@@ -566,25 +576,29 @@ private fun FocusModeSettings(
         }
         Gap(16.dp)
     }
-    Text("Apps during a session", style = Hg.type.labelLarge, color = c.text)
+    Text(stringResource(R.string.apps_during_session), style = Hg.type.labelLarge, color = c.text)
     Gap(10.dp)
     Segmented(
-        options = listOf(AppMode.OFF to "Off", AppMode.BLOCK to "Block apps", AppMode.ALLOW_ONLY to "Allow only"),
+        options = listOf(
+            AppMode.OFF to stringResource(R.string.app_mode_off),
+            AppMode.BLOCK to stringResource(R.string.block_apps),
+            AppMode.ALLOW_ONLY to stringResource(R.string.allow_only),
+        ),
         selected = focus.appMode,
         onSelect = { onChange(focus.copy(appMode = it)) },
     )
     Gap(10.dp)
     when (focus.appMode) {
-        AppMode.OFF -> Text("All apps work during sessions.", style = Hg.type.bodySmall, color = c.textSecondary)
+        AppMode.OFF -> Text(stringResource(R.string.all_apps_work), style = Hg.type.bodySmall, color = c.textSecondary)
         AppMode.BLOCK -> {
             Text(
-                "The apps you pick show a \"you're focusing\" screen instead of opening.",
+                stringResource(R.string.block_mode_explain),
                 style = Hg.type.bodySmall,
                 color = c.textSecondary,
             )
             Gap(12.dp)
             HgButton(
-                if (focus.blockedApps.isEmpty()) "Pick apps to block" else "Blocking ${plural(focus.blockedApps.size, "app")} · change",
+                if (focus.blockedApps.isEmpty()) stringResource(R.string.pick_apps_to_block) else pluralStringResource(R.plurals.blocking_apps_change, focus.blockedApps.size, focus.blockedApps.size),
                 onClick = onPickApps,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.M,
@@ -593,13 +607,13 @@ private fun FocusModeSettings(
         }
         AppMode.ALLOW_ONLY -> {
             Text(
-                "Only the apps you pick open. Phone, Settings, keyboard and home screen always work.",
+                stringResource(R.string.allow_mode_explain),
                 style = Hg.type.bodySmall,
                 color = c.textSecondary,
             )
             Gap(12.dp)
             HgButton(
-                if (focus.allowedApps.isEmpty()) "Pick allowed apps" else "${plural(focus.allowedApps.size, "app")} allowed · change",
+                if (focus.allowedApps.isEmpty()) stringResource(R.string.pick_allowed_apps) else pluralStringResource(R.plurals.apps_allowed_change, focus.allowedApps.size, focus.allowedApps.size),
                 onClick = onPickApps,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.M,
@@ -609,45 +623,43 @@ private fun FocusModeSettings(
     }
     if (focus.appMode != AppMode.OFF && !perms.appBlocking) {
         Gap(4.dp)
-        LinkButton("App blocking needs a one-time setup ›", onSetup)
+        LinkButton(stringResource(R.string.app_blocking_needs_setup), onSetup)
     }
     Gap(12.dp)
     SwitchRow(
-        title = "Quiet mode",
-        subtitle = "Silence calls and notifications during a session",
+        title = stringResource(R.string.quiet_mode),
+        subtitle = stringResource(R.string.quiet_mode_sub),
         checked = focus.quiet,
         icon = HgIcons.Quiet,
         padding = PaddingValues(vertical = 8.dp),
         onChange = { onChange(focus.copy(quiet = it)) },
     )
     if (focus.quiet) {
-        PeopleChooser("Calls from", focus.calls) { onChange(focus.copy(calls = it)) }
-        PeopleChooser("Texts and messages from", focus.messages) { onChange(focus.copy(messages = it)) }
+        PeopleChooser(stringResource(R.string.calls_from), focus.calls) { onChange(focus.copy(calls = it)) }
+        PeopleChooser(stringResource(R.string.texts_from), focus.messages) { onChange(focus.copy(messages = it)) }
         Gap(6.dp)
         SwitchRow(
-            title = "Let repeat callers through",
-            subtitle = "If someone calls twice within 15 minutes, the second call rings",
+            title = stringResource(R.string.repeat_callers),
+            subtitle = stringResource(R.string.repeat_callers_sub, 15),
             checked = focus.repeatCallers,
             padding = PaddingValues(vertical = 8.dp),
             onChange = { onChange(focus.copy(repeatCallers = it)) },
         )
         Text(
-            "Favorites are the contacts you've starred. Alarms, music and videos still play. Other " +
-                "notifications wait quietly until the session ends.",
+            stringResource(R.string.quiet_mode_explain),
             style = Hg.type.bodySmall,
             color = c.textSecondary,
         )
         if (!perms.quietMode) {
             Gap(4.dp)
-            LinkButton("Quiet mode needs a one-time setup ›", onSetup)
+            LinkButton(stringResource(R.string.quiet_needs_setup), onSetup)
         }
     }
     if (focus.isOn) {
         Gap(10.dp)
         SwitchRow(
-            title = "Lock sessions",
-            subtitle = "No pausing or stopping until the time you pick is up, so blocked apps stay blocked. " +
-                "You can switch it off when you start.",
+            title = stringResource(R.string.lock_sessions),
+            subtitle = stringResource(R.string.lock_sessions_sub),
             checked = focus.lockSessions,
             icon = HgIcons.Lock,
             padding = PaddingValues(vertical = 8.dp),
@@ -664,10 +676,10 @@ private fun PeopleChooser(label: String, value: People, onChange: (People) -> Un
     Gap(8.dp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(
-            People.EVERYONE to "Everyone",
-            People.CONTACTS to "Contacts",
-            People.FAVORITES to "Favorites",
-            People.NOBODY to "Nobody",
+            People.EVERYONE to stringResource(R.string.people_everyone_title),
+            People.CONTACTS to stringResource(R.string.people_contacts_title),
+            People.FAVORITES to stringResource(R.string.people_favorites_title),
+            People.NOBODY to stringResource(R.string.people_nobody_title),
         ).forEach { (p, text) ->
             HgChip(text, selected = value == p, onClick = { onChange(p) })
         }
@@ -696,15 +708,15 @@ private fun AppPickerDialog(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(c.canvas).statusBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HgIconButton(HgIcons.Close, "Cancel", onDismiss)
+                HgIconButton(HgIcons.Close, stringResource(R.string.cancel), onDismiss)
                 Spacer(Modifier.width(14.dp))
                 Text(title, style = Hg.type.titleSmall, color = c.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                HgButton("Done (${selected.size})", onClick = { onDone(selected.toList()) }, size = ButtonSize.M)
+                HgButton(stringResource(R.string.done_count, selected.size), onClick = { onDone(selected.toList()) }, size = ButtonSize.M)
             }
             HgTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = "Search apps",
+                label = stringResource(R.string.search_apps),
                 leadingIcon = HgIcons.Search,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None),

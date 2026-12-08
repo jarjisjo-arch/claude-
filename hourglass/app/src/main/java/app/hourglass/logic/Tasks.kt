@@ -1,5 +1,7 @@
 package app.hourglass.logic
 
+import android.content.res.Resources
+import app.hourglass.R
 import app.hourglass.data.RepeatEvery
 import app.hourglass.data.TaskDraft
 import app.hourglass.data.TaskItem
@@ -214,26 +216,36 @@ private fun dayList(days: List<Int>, firstDay: DayOfWeek, locale: Locale, style:
     (0L until 7L).map { firstDay.plus(it) }.filter { it.value in days }.map { it.getDisplayName(style, locale) }
 
 /** "Mon, Wed and Fri" */
-private fun joinAnd(parts: List<String>): String =
-    if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+private fun joinAnd(res: Resources, parts: List<String>): String =
+    if (parts.size <= 1) {
+        parts.joinToString()
+    } else {
+        res.getString(R.string.join_and, parts.dropLast(1).joinToString(res.getString(R.string.list_separator)), parts.last())
+    }
 
-fun ordinal(n: Int): String = n.toString() + when {
-    n % 100 in 11..13 -> "th"
-    n % 10 == 1 -> "st"
-    n % 10 == 2 -> "nd"
-    n % 10 == 3 -> "rd"
-    else -> "th"
-}
+/** "1st", "2nd", "3rd", "4th" (in Arabic just the number). */
+fun ordinal(res: Resources, n: Int): String = res.getString(
+    when {
+        n % 100 in 11..13 -> R.string.ordinal_th
+        n % 10 == 1 -> R.string.ordinal_st
+        n % 10 == 2 -> R.string.ordinal_nd
+        n % 10 == 3 -> R.string.ordinal_rd
+        else -> R.string.ordinal_th
+    },
+    n,
+)
+
+private fun Resources.locale(): Locale = configuration.locales[0]
 
 /** For a task's row: "Every day", "Every week", "Weekdays", "Mon, Wed, Fri", "Every month". */
-fun TaskRepeat.shortText(firstDay: DayOfWeek, locale: Locale = Locale.getDefault()): String = when (every) {
-    RepeatEvery.DAY -> "Every day"
-    RepeatEvery.MONTH -> "Every month"
+fun TaskRepeat.shortText(res: Resources, firstDay: DayOfWeek): String = when (every) {
+    RepeatEvery.DAY -> res.getString(R.string.every_day)
+    RepeatEvery.MONTH -> res.getString(R.string.every_month)
     RepeatEvery.WEEK -> when (val chosen = days.distinct().sorted()) {
-        emptyList<Int>() -> "Every week"
-        (1..7).toList() -> "Every day"
-        weekdays -> "Weekdays"
-        else -> dayList(chosen, firstDay, locale, TextStyle.SHORT).joinToString(", ")
+        emptyList<Int>() -> res.getString(R.string.every_week)
+        (1..7).toList() -> res.getString(R.string.every_day)
+        weekdays -> res.getString(R.string.weekdays_short)
+        else -> dayList(chosen, firstDay, res.locale(), TextStyle.SHORT).joinToString(res.getString(R.string.list_separator))
     }
 }
 
@@ -241,22 +253,24 @@ fun TaskRepeat.shortText(firstDay: DayOfWeek, locale: Locale = Locale.getDefault
  * For the task sheet: "Every day", "Every Sunday", "Every week, any day", "Every Mon, Wed and Fri",
  * "Every month on the 6th". Null when it doesn't repeat.
  */
-fun TaskDraft.repeatSentence(firstDay: DayOfWeek, locale: Locale = Locale.getDefault()): String? {
+fun TaskDraft.repeatSentence(res: Resources, firstDay: DayOfWeek): String? {
     val rule = repeat ?: return null
     val date = dueEpochDay?.let(LocalDate::ofEpochDay)
+    val locale = res.locale()
     return when (rule.every) {
-        RepeatEvery.DAY -> "Every day"
+        RepeatEvery.DAY -> res.getString(R.string.every_day)
         RepeatEvery.WEEK -> when {
-            wholeWeek -> "Every week, any day"
-            rule.days.isEmpty() -> date?.let { "Every " + it.dayOfWeek.getDisplayName(TextStyle.FULL, locale) } ?: "Every week"
-            rule.days.toSet() == (1..7).toSet() -> "Every day"
-            rule.days.toSet() == weekdays.toSet() -> "Every weekday, Monday to Friday"
-            rule.days.size == 1 -> "Every " + dayList(rule.days, firstDay, locale, TextStyle.FULL).single()
-            else -> "Every " + joinAnd(dayList(rule.days, firstDay, locale, TextStyle.SHORT))
+            wholeWeek -> res.getString(R.string.every_week_any_day)
+            rule.days.isEmpty() -> date?.let { res.getString(R.string.every_weekday_x, it.dayOfWeek.getDisplayName(TextStyle.FULL, locale)) }
+                ?: res.getString(R.string.every_week)
+            rule.days.toSet() == (1..7).toSet() -> res.getString(R.string.every_day)
+            rule.days.toSet() == weekdays.toSet() -> res.getString(R.string.every_weekday_mon_fri)
+            rule.days.size == 1 -> res.getString(R.string.every_weekday_x, dayList(rule.days, firstDay, locale, TextStyle.FULL).single())
+            else -> res.getString(R.string.every_days_x, joinAnd(res, dayList(rule.days, firstDay, locale, TextStyle.SHORT)))
         }
         RepeatEvery.MONTH -> {
             val day = rule.monthDay.takeIf { it in 1..31 } ?: date?.dayOfMonth ?: 1
-            "Every month on the ${ordinal(day)}" + if (day > 28) ", or the last day of shorter months" else ""
+            res.getString(if (day > 28) R.string.every_month_on_or_last else R.string.every_month_on, ordinal(res, day))
         }
     }
 }

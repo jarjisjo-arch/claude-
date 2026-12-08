@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
 import app.hourglass.data.Segment
@@ -65,9 +68,11 @@ import app.hourglass.logic.allSegments
 import app.hourglass.logic.dailyTotals
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatDuration
+import app.hourglass.logic.formatHours
+import app.hourglass.logic.formatHoursDecimal
+import app.hourglass.logic.formatNumber
 import app.hourglass.logic.hourOfDayTotals
 import app.hourglass.logic.msInWeek
-import app.hourglass.logic.plural
 import app.hourglass.logic.segmentsFor
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.toDate
@@ -199,11 +204,11 @@ fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav, asTab: 
             }
             item(key = "summary") { SummaryCard(review, week, today) }
             if (review.goals.isNotEmpty()) {
-                item(key = "goals-title") { SectionHeader("Goals") }
+                item(key = "goals-title") { SectionHeader(stringResource(R.string.goals)) }
                 items(review.goals, key = { "g" + it.goal.id }) { GoalWeekCard(it) }
                 item(key = "chart") {
                     HgCard {
-                        CardTitle("Hours per day")
+                        CardTitle(stringResource(R.string.hours_per_day))
                         Gap(18.dp)
                         DailyChart(review.days, today)
                     }
@@ -211,7 +216,7 @@ fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav, asTab: 
                 item(key = "insights") { InsightsCard(review.insights) }
                 item(key = "heatmap") {
                     HgCard {
-                        CardTitle("Last 16 weeks", "Each square is a day, each column a week. Brighter means more time.")
+                        CardTitle(stringResource(R.string.last_n_weeks, 16), stringResource(R.string.heatmap_explain))
                         Gap(16.dp)
                         Heatmap(review.heatmap, current, today)
                     }
@@ -222,9 +227,9 @@ fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav, asTab: 
             }
             item(key = "sessions-title") {
                 Column {
-                    SectionHeader("Sessions")
+                    SectionHeader(stringResource(R.string.sessions))
                     Text(
-                        if (review.sessions.isEmpty()) "No sessions this week." else "Tap a session to add notes or delete it.",
+                        if (review.sessions.isEmpty()) stringResource(R.string.no_sessions_week) else stringResource(R.string.tap_session_hint),
                         style = Hg.type.bodySmall,
                         color = c.textSecondary,
                         modifier = Modifier.padding(start = 4.dp),
@@ -261,14 +266,14 @@ fun ReviewScreen(data: AppData, now: Long, initialOffset: Int, nav: Nav, asTab: 
 private fun ReviewHeader(offset: Int, week: Week, finished: Boolean, canGoBack: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
     val c = Hg.colors
     Column(Modifier.padding(bottom = 4.dp)) {
-        Text("WEEKLY REVIEW", style = Hg.type.overline, color = c.textSecondary)
+        Text(stringResource(R.string.weekly_review_caps), style = Hg.type.overline, color = c.textSecondary)
         Gap(6.dp)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when (offset) {
-                    0 -> "This week"
-                    -1 -> "Last week"
-                    else -> "${-offset} weeks ago"
+                    0 -> stringResource(R.string.this_week)
+                    -1 -> stringResource(R.string.last_week)
+                    else -> pluralStringResource(R.plurals.weeks_ago, -offset, -offset)
                 },
                 style = Hg.type.titleLarge,
                 color = c.text,
@@ -276,13 +281,13 @@ private fun ReviewHeader(offset: Int, week: Week, finished: Boolean, canGoBack: 
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            HgIconButton(HgIcons.ChevronLeft, "Previous week", onPrevious, enabled = canGoBack)
+            HgIconButton(HgIcons.ChevronLeft, stringResource(R.string.previous_week), onPrevious, enabled = canGoBack)
             Spacer(Modifier.width(8.dp))
-            HgIconButton(HgIcons.ChevronRight, "Next week", onNext, enabled = offset < 0)
+            HgIconButton(HgIcons.ChevronRight, stringResource(R.string.next_week), onNext, enabled = offset < 0)
         }
         Gap(4.dp)
         Text(
-            formatRange(week.startDate, week.lastDate) + if (finished) "" else " · so far",
+            if (finished) formatRange(week.startDate, week.lastDate) else stringResource(R.string.range_so_far, formatRange(week.startDate, week.lastDate)),
             style = Hg.type.bodyMedium,
             color = c.textSecondary,
         )
@@ -303,24 +308,28 @@ private fun SummaryCard(review: Review, week: Week, today: LocalDate) {
     val c = Hg.colors
     val reached = review.goals.count { it.result == WeekResult.REACHED }
     val title = when {
-        review.goals.isEmpty() -> "No goals this week"
-        !review.finished -> "In progress: $reached of ${review.goals.size} reached so far"
-        reached == review.goals.size -> "Every goal reached 🎉"
-        else -> "$reached of ${review.goals.size} goals reached"
+        review.goals.isEmpty() -> stringResource(R.string.no_goals_this_week)
+        !review.finished -> stringResource(R.string.in_progress_reached_so_far, reached, review.goals.size)
+        reached == review.goals.size -> stringResource(R.string.every_goal_reached)
+        else -> stringResource(R.string.goals_reached_of, reached, review.goals.size)
     }
     val daysSoFar = week.days.count { !it.isAfter(today) }.coerceAtLeast(1)
     val activeDays = review.days.count { it.totalMs > 0 }
     HgCard(padding = PaddingValues(20.dp)) {
-        Text("FOCUS TIME", style = Hg.type.overline, color = c.accent)
+        Text(stringResource(R.string.focus_time_caps), style = Hg.type.overline, color = c.accent)
         Gap(8.dp)
         Text(formatDuration(review.totalMs), style = Hg.type.displayLarge, color = c.text)
         Gap(6.dp)
         Text(title, style = Hg.type.bodyMedium, color = c.textSecondary)
         Gap(18.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatTile("$reached/${review.goals.size}", "reached", Modifier.weight(1f))
-            StatTile(review.sessions.size.toString(), if (review.sessions.size == 1) "session" else "sessions", Modifier.weight(1f))
-            StatTile("$activeDays/$daysSoFar", "days active", Modifier.weight(1f))
+            StatTile("${formatNumber(reached.toLong())}/${formatNumber(review.goals.size.toLong())}", stringResource(R.string.stat_reached), Modifier.weight(1f))
+            StatTile(
+                formatNumber(review.sessions.size.toLong()),
+                pluralStringResource(R.plurals.stat_sessions, review.sessions.size),
+                Modifier.weight(1f),
+            )
+            StatTile("${formatNumber(activeDays.toLong())}/${formatNumber(daysSoFar.toLong())}", stringResource(R.string.stat_days_active), Modifier.weight(1f))
         }
     }
 }
@@ -352,18 +361,18 @@ private fun GoalWeekCard(g: GoalWeek) {
                 Text(g.goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Gap(2.dp)
                 Text(
-                    "${formatDuration(g.doneMs)} of ${formatDuration(g.target.targetMs)}" +
-                        (g.target.minimumMs?.let { " · minimum ${formatDuration(it)}" } ?: ""),
+                    stringResource(R.string.x_of_y, formatDuration(g.doneMs), formatDuration(g.target.targetMs)) +
+                        (g.target.minimumMs?.let { " · " + stringResource(R.string.minimum_x, formatDuration(it)) } ?: ""),
                     style = Hg.type.bodySmall,
                     color = c.textSecondary,
                 )
             }
             Spacer(Modifier.width(8.dp))
             when (g.result) {
-                WeekResult.REACHED -> Pill("Reached", PillTone.Good, icon = HgIcons.Check)
-                WeekResult.MINIMUM -> Pill("Minimum reached", PillTone.Sand)
-                WeekResult.MISSED -> Pill("Not reached", PillTone.Warn)
-                WeekResult.IN_PROGRESS -> Pill("In progress", PillTone.Muted)
+                WeekResult.REACHED -> Pill(stringResource(R.string.result_reached), PillTone.Good, icon = HgIcons.Check)
+                WeekResult.MINIMUM -> Pill(stringResource(R.string.result_minimum), PillTone.Sand)
+                WeekResult.MISSED -> Pill(stringResource(R.string.result_missed), PillTone.Warn)
+                WeekResult.IN_PROGRESS -> Pill(stringResource(R.string.result_in_progress), PillTone.Muted)
             }
         }
         Gap(16.dp)
@@ -429,7 +438,7 @@ private fun DailyChart(days: List<DayBar>, today: LocalDate) {
             }
         }
         Text(
-            "${maxHours}h",
+            formatHours(maxHours.toLong()),
             style = Hg.type.bodySmall,
             color = c.textTertiary,
             modifier = Modifier.padding(start = 8.dp),
@@ -464,24 +473,24 @@ private fun InsightsCard(insights: Insights) {
     val context = LocalContext.current
     val c = Hg.colors
     HgCard {
-        CardTitle("Your patterns", "From the last 4 weeks")
+        CardTitle(stringResource(R.string.your_patterns), stringResource(R.string.from_last_n_weeks, 4))
         Gap(8.dp)
         if (insights.bestStartHour == null && insights.averageSessionMs == null) {
             Gap(4.dp)
             Text(
-                "After a couple of hours of sessions, you'll see when you focus best here.",
+                stringResource(R.string.patterns_empty),
                 style = Hg.type.bodyMedium,
                 color = c.textSecondary,
             )
         }
         insights.bestStartHour?.let { h ->
-            InsightRow(HgIcons.Clock, "You do the most between ${hourText(context, h)} and ${hourText(context, (h + 2) % 24)}.")
+            InsightRow(HgIcons.Clock, stringResource(R.string.insight_hours, hourText(context, h), hourText(context, (h + 2) % 24)))
         }
         insights.bestDay?.let { d ->
-            InsightRow(HgIcons.Event, "Your strongest day is ${d.getDisplayName(TextStyle.FULL, Locale.getDefault())}.")
+            InsightRow(HgIcons.Event, stringResource(R.string.insight_day, d.getDisplayName(TextStyle.FULL, Locale.getDefault())))
         }
         insights.averageSessionMs?.let { ms ->
-            InsightRow(HgIcons.Timer, "Your sessions last ${formatDuration(ms)} on average.")
+            InsightRow(HgIcons.Timer, stringResource(R.string.insight_length, formatDuration(ms)))
         }
     }
 }
@@ -524,13 +533,13 @@ private fun Heatmap(totals: Map<LocalDate, Long>, current: Week, today: LocalDat
     }
     Gap(12.dp)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Less", style = Hg.type.bodySmall, color = c.textTertiary)
+        Text(stringResource(R.string.less), style = Hg.type.bodySmall, color = c.textTertiary)
         listOf(0L, 30 * MINUTE, 90 * MINUTE, 150 * MINUTE, 4 * HOUR).forEach { ms ->
             Spacer(Modifier.width(4.dp))
             Box(Modifier.size(12.dp).background(heatColor(ms, base, empty), RoundedCornerShape(3.dp)))
         }
         Spacer(Modifier.width(6.dp))
-        Text("More (3h+ a day)", style = Hg.type.bodySmall, color = c.textTertiary)
+        Text(stringResource(R.string.more_hours_a_day, formatHours(3)), style = Hg.type.bodySmall, color = c.textTertiary)
     }
 }
 
@@ -548,7 +557,7 @@ private fun LifetimeCard(lifetime: List<Pair<Goal, Long>>) {
     val sorted = lifetime.sortedByDescending { it.second }
     val most = sorted.first().second.toFloat()
     HgCard {
-        CardTitle("All time")
+        CardTitle(stringResource(R.string.all_time))
         sorted.forEach { (goal, ms) ->
             Gap(14.dp)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -577,7 +586,7 @@ private fun SessionRow(session: Session, goal: Goal?, zone: ZoneId, onClick: () 
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        goal?.name ?: "Deleted goal",
+                        goal?.name ?: stringResource(R.string.deleted_goal),
                         style = Hg.type.labelLarge,
                         color = c.text,
                         modifier = Modifier.weight(1f),
@@ -591,10 +600,14 @@ private fun SessionRow(session: Session, goal: Goal?, zone: ZoneId, onClick: () 
                 val day = formatWeekdayDate(toDate(session.start, zone))
                 Text(
                     if (session.manual) {
-                        "$day · added by hand"
+                        stringResource(R.string.day_added_by_hand, day)
                     } else {
                         "$day · ${timeOfDay(session.start)} – ${timeOfDay(session.end)}" +
-                            if (session.segments.size > 1) " · ${plural(session.segments.size - 1, "break")}" else ""
+                            if (session.segments.size > 1) {
+                                " · " + pluralStringResource(R.plurals.n_breaks, session.segments.size - 1, session.segments.size - 1)
+                            } else {
+                                ""
+                            }
                     },
                     style = Hg.type.bodySmall,
                     color = c.textSecondary,
@@ -608,7 +621,7 @@ private fun SessionRow(session: Session, goal: Goal?, zone: ZoneId, onClick: () 
                     Row(verticalAlignment = Alignment.Top) {
                         Icon(HgIcons.ArrowUpRight, null, Modifier.padding(top = 1.dp).size(14.dp), tint = c.accent)
                         Spacer(Modifier.width(6.dp))
-                        Text("Next: ${session.next}", style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.next_step, session.next), style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -627,6 +640,6 @@ private fun hourText(context: Context, hour: Int): String {
 /** "3.4h", "25m" or "–": short enough for seven columns. */
 private fun shortHours(ms: Long): String = when {
     ms < MINUTE -> "–"
-    ms < HOUR -> "${ms / MINUTE}m"
-    else -> String.format(Locale.getDefault(), "%.1fh", ms.toDouble() / HOUR)
+    ms < HOUR -> formatDuration(ms)
+    else -> formatHoursDecimal(ms)
 }

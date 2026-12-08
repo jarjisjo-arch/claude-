@@ -1,6 +1,7 @@
 package app.hourglass.ui
 
 import android.Manifest
+import android.content.res.Resources
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,6 +50,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hourglass.Graph
+import app.hourglass.R
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.data.AppMode
@@ -76,7 +80,6 @@ import app.hourglass.logic.formatClock
 import app.hourglass.logic.formatDuration
 import app.hourglass.logic.formatDurationRoundedUp
 import app.hourglass.logic.msInWeek
-import app.hourglass.logic.plural
 import app.hourglass.logic.progressFor
 import app.hourglass.logic.targetFor
 import app.hourglass.logic.toDate
@@ -141,18 +144,18 @@ fun HomeScreen(
         saveProblem?.let { problem ->
             item(key = "save-problem") {
                 Banner(
-                    "Hourglass couldn't save your latest changes. $problem They're kept while the app is open.",
-                    "Try again",
+                    stringResource(R.string.save_failed_banner, problem),
+                    stringResource(R.string.try_again),
                     onAction = {
                         if (!Graph.repo.retrySave()) {
-                            Toast.makeText(context, "Still couldn't save. $problem", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, context.getString(R.string.save_still_failed, problem), Toast.LENGTH_LONG).show()
                         }
                     },
                 )
             }
         }
         loadProblem?.let { problem ->
-            item(key = "load-problem") { Banner(problem, "OK", onAction = { Graph.repo.dismissLoadProblem() }) }
+            item(key = "load-problem") { Banner(problem, stringResource(R.string.ok), onAction = { Graph.repo.dismissLoadProblem() }) }
         }
         if (active != null && activeGoal != null) {
             item(key = "now") {
@@ -186,7 +189,7 @@ fun HomeScreen(
         if (data.goals.isNotEmpty()) {
             item(key = "add") {
                 HgButton(
-                    "Add a goal",
+                    stringResource(R.string.add_a_goal),
                     onClick = { nav.editGoal(null) },
                     style = ButtonStyle.Outline,
                     icon = HgIcons.Add,
@@ -243,14 +246,20 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSe
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    ("${formatRange(week.startDate, week.lastDate)} · " + if (daysLeft <= 1) "last day" else "${plural(daysLeft, "day")} left").uppercase(),
+                    (
+                        if (daysLeft <= 1) {
+                            stringResource(R.string.week_range_last_day, formatRange(week.startDate, week.lastDate))
+                        } else {
+                            pluralStringResource(R.plurals.week_range_days_left, daysLeft, daysLeft, formatRange(week.startDate, week.lastDate))
+                        }
+                        ).uppercase(),
                     style = Hg.type.overline,
                     color = c.textSecondary,
                 )
                 Gap(6.dp)
-                Text("This week", style = Hg.type.titleLarge, color = c.text)
+                Text(stringResource(R.string.this_week), style = Hg.type.titleLarge, color = c.text)
             }
-            HgIconButton(HgIcons.Settings, "Settings", onSettings)
+            HgIconButton(HgIcons.Settings, stringResource(R.string.settings), onSettings)
         }
         if (targetMs > 0) {
             Gap(18.dp)
@@ -264,7 +273,7 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSe
                 Text(formatDuration(progress.sumOf { it.doneMs }), style = Hg.type.titleMedium, color = c.text)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "of ${formatDuration(targetMs)} done across your goals",
+                    stringResource(R.string.header_done_of, formatDuration(targetMs)),
                     style = Hg.type.bodyMedium,
                     color = c.textSecondary,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -272,7 +281,7 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSe
             }
             if (doneMs >= targetMs) {
                 Gap(4.dp)
-                Text("Every goal is done for this week.", style = Hg.type.bodySmall, color = c.good)
+                Text(stringResource(R.string.every_goal_done_week), style = Hg.type.bodySmall, color = c.good)
             }
         }
     }
@@ -283,11 +292,12 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSe
 private fun WeekStrata(parts: List<Pair<Color, Float>>, tick: Float?) {
     val c = Hg.colors
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val description = stringResource(R.string.week_progress)
     Canvas(
         Modifier
             .fillMaxWidth()
             .height(14.dp)
-            .semantics { contentDescription = "This week's progress" },
+            .semantics { contentDescription = description },
     ) {
         val h = size.height
         val bar = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, h, CornerRadius(h / 2, h / 2))) }
@@ -330,7 +340,7 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
             }
             Spacer(Modifier.width(10.dp))
             HgButton(
-                if (reached) "Again" else "Start",
+                if (reached) stringResource(R.string.again) else stringResource(R.string.start),
                 onClick = onStart,
                 style = ButtonStyle.Goal,
                 size = ButtonSize.M,
@@ -349,7 +359,7 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    if (reached) "done of ${formatDuration(targetMs)} 🎉" else "left of ${formatDuration(targetMs)}",
+                    if (reached) stringResource(R.string.done_of_target, formatDuration(targetMs)) else stringResource(R.string.left_of_target, formatDuration(targetMs)),
                     style = Hg.type.bodyMedium,
                     color = c.textSecondary,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -357,7 +367,7 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
                 )
             }
             Box {
-                HgIconButton(HgIcons.More, "More for ${goal.name}", { menu = true }, style = IconButtonStyle.Plain, size = 36.dp, tint = c.textSecondary)
+                HgIconButton(HgIcons.More, stringResource(R.string.more_for, goal.name), { menu = true }, style = IconButtonStyle.Plain, size = 36.dp, tint = c.textSecondary)
                 DropdownMenu(
                     expanded = menu,
                     onDismissRequest = { menu = false },
@@ -365,12 +375,12 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Edit goal", style = Hg.type.bodyLarge) },
+                        text = { Text(stringResource(R.string.edit_goal), style = Hg.type.bodyLarge) },
                         leadingIcon = { Icon(HgIcons.Pen, null, Modifier.size(18.dp)) },
                         onClick = { menu = false; onEdit() },
                     )
                     DropdownMenuItem(
-                        text = { Text("Add time by hand", style = Hg.type.bodyLarge) },
+                        text = { Text(stringResource(R.string.add_time_by_hand), style = Hg.type.bodyLarge) },
                         leadingIcon = { Icon(HgIcons.Clock, null, Modifier.size(18.dp)) },
                         onClick = { menu = false; onLog() },
                     )
@@ -384,7 +394,7 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
             Row(verticalAlignment = Alignment.Top) {
                 Icon(HgIcons.Pen, null, Modifier.padding(top = 1.dp).size(14.dp), tint = c.textTertiary)
                 Spacer(Modifier.width(8.dp))
-                Text("Next: $next", style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(R.string.next_step, next), style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -396,12 +406,12 @@ private fun PaceLine(pace: Pace) {
     val c = Hg.colors
     val (text, color) = when {
         pace.status == PaceStatus.REACHED ->
-            (if (pace.extraMs >= 60_000) "+${formatDuration(pace.extraMs)} extra" else "Goal reached") to c.good
-        pace.daysLeft == 1 -> "Last day of the week" to c.textSecondary
+            (if (pace.extraMs >= 60_000) stringResource(R.string.pace_extra, formatDuration(pace.extraMs)) else stringResource(R.string.goal_reached)) to c.good
+        pace.daysLeft == 1 -> stringResource(R.string.last_day_of_week) to c.textSecondary
         pace.status == PaceStatus.BEHIND ->
-            "Behind · ${formatDurationRoundedUp(pace.perDayMs)} a day to catch up" to c.warn
-        pace.status == PaceStatus.AHEAD -> "Ahead of plan · nice" to c.good
-        else -> "On track · ${formatDurationRoundedUp(pace.perDayMs)} a day" to c.textSecondary
+            stringResource(R.string.pace_behind, formatDurationRoundedUp(pace.perDayMs)) to c.warn
+        pace.status == PaceStatus.AHEAD -> stringResource(R.string.pace_ahead) to c.good
+        else -> stringResource(R.string.pace_on_track, formatDurationRoundedUp(pace.perDayMs)) to c.textSecondary
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(6.dp).background(color, CircleShape))
@@ -465,7 +475,7 @@ private fun NowCard(
                     color = c.text,
                 )
                 Text(
-                    if (remaining > 0) "left this week" else "extra this week · goal reached 🎉",
+                    if (remaining > 0) stringResource(R.string.left_this_week) else stringResource(R.string.extra_this_week_reached),
                     style = Hg.type.bodySmall,
                     color = c.textSecondary,
                 )
@@ -479,11 +489,11 @@ private fun NowCard(
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (active.isRunning) {
-                    HgButton("Pause", onPause, Modifier.weight(1f), style = ButtonStyle.Secondary, size = ButtonSize.M, icon = HgIcons.Pause)
+                    HgButton(stringResource(R.string.pause), onPause, Modifier.weight(1f), style = ButtonStyle.Secondary, size = ButtonSize.M, icon = HgIcons.Pause)
                 } else {
-                    HgButton("Resume", onResume, Modifier.weight(1f), style = ButtonStyle.Secondary, size = ButtonSize.M, icon = HgIcons.Play)
+                    HgButton(stringResource(R.string.resume), onResume, Modifier.weight(1f), style = ButtonStyle.Secondary, size = ButtonSize.M, icon = HgIcons.Play)
                 }
-                HgButton("Stop", onStop, Modifier.weight(1f), style = ButtonStyle.Goal, size = ButtonSize.M, icon = HgIcons.Stop, goalColor = color)
+                HgButton(stringResource(R.string.stop), onStop, Modifier.weight(1f), style = ButtonStyle.Goal, size = ButtonSize.M, icon = HgIcons.Stop, goalColor = color)
             }
         }
     }
@@ -499,7 +509,11 @@ fun SessionLine(active: ActiveSession, now: Long, color: Color, centered: Boolea
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
         Text(
-            "This session ${formatClock(elapsed)}" + (planned?.let { " of ${formatDuration(it)}" } ?: ""),
+            if (planned != null) {
+                stringResource(R.string.session_line_of, formatClock(elapsed), formatDuration(planned))
+            } else {
+                stringResource(R.string.session_line, formatClock(elapsed))
+            },
             style = Hg.type.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = c.text,
             textAlign = align,
@@ -509,11 +523,11 @@ fun SessionLine(active: ActiveSession, now: Long, color: Color, centered: Boolea
             SandBar(elapsed.toFloat() / planned, color, height = 6.dp, modifier = if (centered) Modifier.width(220.dp) else Modifier)
             if (end != null && !active.isLocked(now)) {
                 Gap(6.dp)
-                Text("Ends at ${timeOfDay(end)}", style = Hg.type.bodySmall, color = c.textSecondary, textAlign = align)
+                Text(stringResource(R.string.ends_at, timeOfDay(end)), style = Hg.type.bodySmall, color = c.textSecondary, textAlign = align)
             }
         } else if (!active.isRunning) {
             Gap(4.dp)
-            Text("Paused", style = Hg.type.bodySmall, color = c.textSecondary)
+            Text(stringResource(R.string.paused), style = Hg.type.bodySmall, color = c.textSecondary)
         }
     }
 }
@@ -522,9 +536,9 @@ fun SessionLine(active: ActiveSession, now: Long, color: Color, centered: Boolea
 @Composable
 fun SessionStatusPill(active: ActiveSession, now: Long, goal: Goal) {
     when {
-        active.isLocked(now) -> Pill("Locked", PillTone.Sand, icon = HgIcons.Lock)
-        active.isRunning -> Pill("Focusing", PillTone.Good, dot = true, color = GoalPalette.ink(goal.colorIndex, Hg.colors))
-        else -> Pill("Paused", PillTone.Muted, icon = HgIcons.Pause)
+        active.isLocked(now) -> Pill(stringResource(R.string.locked), PillTone.Sand, icon = HgIcons.Lock)
+        active.isRunning -> Pill(stringResource(R.string.focusing), PillTone.Good, dot = true, color = GoalPalette.ink(goal.colorIndex, Hg.colors))
+        else -> Pill(stringResource(R.string.paused), PillTone.Muted, icon = HgIcons.Pause)
     }
 }
 
@@ -546,12 +560,12 @@ fun LockedNote(active: ActiveSession, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
-                    active.plannedEndAt()?.let { "Locked until ${timeOfDay(it)}" } ?: "Locked",
+                    active.plannedEndAt()?.let { stringResource(R.string.locked_until, timeOfDay(it)) } ?: stringResource(R.string.locked),
                     style = Hg.type.titleSmall,
                     color = c.text,
                 )
                 Gap(2.dp)
-                Text("Pause and Stop come back when the time is up.", style = Hg.type.bodySmall, color = c.textSecondary)
+                Text(stringResource(R.string.pause_stop_come_back), style = Hg.type.bodySmall, color = c.textSecondary)
             }
         }
     }
@@ -566,17 +580,17 @@ fun FocusStatus(focus: FocusConfig, perms: PermissionState, running: Boolean, on
     Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (focus.blocksApps && perms.appBlocking) {
             val what = if (focus.appMode == AppMode.BLOCK) {
-                "${plural(focus.blockedApps.size, "app")} blocked"
+                pluralStringResource(R.plurals.apps_blocked, focus.blockedApps.size, focus.blockedApps.size)
             } else {
-                "Only ${plural(focus.allowedApps.size, "chosen app")} open"
+                pluralStringResource(R.plurals.only_chosen_apps_open, focus.allowedApps.size, focus.allowedApps.size)
             }
-            StatusLine(HgIcons.Ban, if (running) what else "Apps unblocked during the break")
+            StatusLine(HgIcons.Ban, if (running) what else stringResource(R.string.apps_unblocked_break))
         }
         if (focus.quiet && perms.quietMode) {
-            StatusLine(HgIcons.Quiet, if (running) "Quiet mode: ${quietSummary(focus)}" else "Quiet mode off during the break")
+            StatusLine(HgIcons.Quiet, if (running) stringResource(R.string.quiet_mode_summary, quietSummary(resources(), focus)) else stringResource(R.string.quiet_off_break))
         }
         if (needsSetup) {
-            LinkButton("Focus mode needs a one-time setup ›", onSetup, color = c.accent)
+            LinkButton(stringResource(R.string.focus_needs_setup_link), onSetup, color = c.accent)
         }
     }
 }
@@ -591,17 +605,19 @@ private fun StatusLine(icon: androidx.compose.ui.graphics.vector.ImageVector, te
     }
 }
 
-fun quietSummary(focus: FocusConfig): String {
-    fun who(p: People) = when (p) {
-        People.EVERYONE -> "everyone"
-        People.CONTACTS -> "contacts"
-        People.FAVORITES -> "favorites"
-        People.NOBODY -> "nobody"
-    }
+fun quietSummary(res: Resources, focus: FocusConfig): String {
+    fun who(p: People) = res.getString(
+        when (p) {
+            People.EVERYONE -> R.string.people_everyone
+            People.CONTACTS -> R.string.people_contacts
+            People.FAVORITES -> R.string.people_favorites
+            People.NOBODY -> R.string.people_nobody
+        },
+    )
     return if (focus.calls == focus.messages) {
-        "calls and texts from ${who(focus.calls)}"
+        res.getString(R.string.quiet_calls_texts_from, who(focus.calls))
     } else {
-        "calls from ${who(focus.calls)}, texts from ${who(focus.messages)}"
+        res.getString(R.string.quiet_calls_from_texts_from, who(focus.calls), who(focus.messages))
     }
 }
 
@@ -613,14 +629,15 @@ private fun LastWeekRow(data: AppData, lastWeek: Week, now: Long, onOpen: () -> 
     val reached = goals.count {
         weekResult(data.msInWeek(it.id, lastWeek, now), it.targetFor(lastWeek), finished = true) == WeekResult.REACHED
     }
-    HgCard(onClick = onOpen, modifier = Modifier.semantics { contentDescription = "See last week" }, padding = PaddingValues(16.dp)) {
+    val description = stringResource(R.string.see_last_week)
+    HgCard(onClick = onOpen, modifier = Modifier.semantics { contentDescription = description }, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(HgIcons.Chart, tint = c.accent)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Last week", style = Hg.type.bodySmall, color = c.textSecondary)
+                Text(stringResource(R.string.last_week), style = Hg.type.bodySmall, color = c.textSecondary)
                 Text(
-                    if (reached == goals.size) "Every goal reached 🎉" else "$reached of ${goals.size} goals reached",
+                    if (reached == goals.size) stringResource(R.string.every_goal_reached) else stringResource(R.string.goals_reached_of, reached, goals.size),
                     style = Hg.type.labelLarge,
                     color = c.text,
                 )
@@ -637,19 +654,19 @@ private fun TodayPlanCard(plan: WeekPlan, today: PlanDay, onOpen: () -> Unit) {
     val items = today.items
     val allDone = items.isNotEmpty() && items.all { it.doneMs >= it.ms }
     val (headline, color) = when {
-        items.isEmpty() && plan.neededLeftMs == 0L -> "Every goal is done this week 🎉" to c.text
-        items.isEmpty() && today.freeMs == 0L -> "No free time today · enjoy the break" to c.text
-        items.isEmpty() -> "Nothing planned for today" to c.text
-        allDone -> "All done for today 🎉" to c.good
-        today.isOver -> "${formatDuration(today.plannedMs)} planned · only ${formatDuration(today.freeMs)} free" to c.warn
-        else -> "${formatDuration(today.plannedMs)} planned of ${formatDuration(today.freeMs)} free" to c.text
+        items.isEmpty() && plan.neededLeftMs == 0L -> stringResource(R.string.every_goal_done_this_week) to c.text
+        items.isEmpty() && today.freeMs == 0L -> stringResource(R.string.no_free_time_today) to c.text
+        items.isEmpty() -> stringResource(R.string.nothing_planned_today) to c.text
+        allDone -> stringResource(R.string.all_done_today) to c.good
+        today.isOver -> stringResource(R.string.planned_only_free, formatDuration(today.plannedMs), formatDuration(today.freeMs)) to c.warn
+        else -> stringResource(R.string.planned_of_free, formatDuration(today.plannedMs), formatDuration(today.freeMs)) to c.text
     }
     HgCard(onClick = onOpen, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconTile(HgIcons.Event, tint = c.accent)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Today's plan", style = Hg.type.bodySmall, color = c.textSecondary)
+                Text(stringResource(R.string.todays_plan), style = Hg.type.bodySmall, color = c.textSecondary)
                 Text(headline, style = Hg.type.labelLarge, color = color)
             }
             Icon(HgIcons.ChevronRight, null, Modifier.size(20.dp), tint = c.textTertiary)
@@ -670,13 +687,13 @@ private fun TodayPlanCard(plan: WeekPlan, today: PlanDay, onOpen: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (item.ms == 0L) "${formatDuration(item.doneMs)} done" else "${formatDuration(item.doneMs)} of ${formatDuration(item.ms)}",
+                    if (item.ms == 0L) stringResource(R.string.x_done, formatDuration(item.doneMs)) else stringResource(R.string.x_of_y, formatDuration(item.doneMs), formatDuration(item.ms)),
                     style = Hg.type.bodyMedium,
                     color = if (done) c.good else c.textSecondary,
                 )
                 if (done) {
                     Spacer(Modifier.width(4.dp))
-                    Icon(HgIcons.Check, "done", Modifier.size(14.dp), tint = c.good)
+                    Icon(HgIcons.Check, stringResource(R.string.done_cd), Modifier.size(14.dp), tint = c.good)
                 }
             }
             Gap(8.dp)
@@ -694,9 +711,9 @@ private fun PlanInviteRow(onOpen: () -> Unit) {
             IconTile(HgIcons.Hourglass, tint = c.accent)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text("Plan your hours", style = Hg.type.labelLarge, color = c.text)
+                Text(stringResource(R.string.plan_your_hours), style = Hg.type.labelLarge, color = c.text)
                 Text(
-                    "Enter your free time and see how to share it between your goals.",
+                    stringResource(R.string.plan_invite_text),
                     style = Hg.type.bodySmall,
                     color = c.textSecondary,
                 )
@@ -715,16 +732,15 @@ private fun EmptyState(onAdd: () -> Unit) {
     ) {
         Glass(left = 0.64f, color = c.accent, state = GlassState.RUNNING, modifier = Modifier.width(132.dp))
         Gap(30.dp)
-        Text("Plan your week", style = Hg.type.titleMedium, color = c.text, textAlign = TextAlign.Center)
+        Text(stringResource(R.string.plan_your_week), style = Hg.type.titleMedium, color = c.text, textAlign = TextAlign.Center)
         Gap(10.dp)
         Text(
-            "Pick something you want to learn or practice and how much time a week to give it. " +
-                "Press Start when you begin, and Hourglass counts down what's left.",
+            stringResource(R.string.empty_home_text),
             style = Hg.type.bodyLarge,
             color = c.textSecondary,
             textAlign = TextAlign.Center,
         )
         Gap(28.dp)
-        HgButton("Add your first goal", onAdd, icon = HgIcons.Add)
+        HgButton(stringResource(R.string.add_first_goal), onAdd, icon = HgIcons.Add)
     }
 }

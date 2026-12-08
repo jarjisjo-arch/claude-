@@ -11,12 +11,9 @@ import app.hourglass.logic.nextDue
 import app.hourglass.logic.noDate
 import app.hourglass.logic.normalized
 import app.hourglass.logic.onDay
-import app.hourglass.logic.ordinal
 import app.hourglass.logic.reminderAt
 import app.hourglass.logic.repeatChoice
-import app.hourglass.logic.repeatSentence
 import app.hourglass.logic.repeating
-import app.hourglass.logic.shortText
 import app.hourglass.logic.thisWeek
 import app.hourglass.logic.weeksFromNow
 import app.hourglass.logic.withRepeatDays
@@ -30,14 +27,12 @@ import java.time.DayOfWeek.SUNDAY
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.util.Locale
 
 class TasksTest {
     // A Wednesday. With Monday as the first day, this week is Mon 7 - Sun 13 December.
     private val today = LocalDate.parse("2026-12-09")
     private val day = today.toEpochDay()
     private val sunday = LocalDate.parse("2026-12-13")
-    private val en = Locale.ENGLISH
 
     private fun date(text: String) = LocalDate.parse(text)
 
@@ -277,34 +272,5 @@ class TasksTest {
         assertEquals(TaskRepeat(RepeatEvery.WEEK), week.repeat)
         assertNull(TaskDraft(title = "x", dueMinute = 600, repeat = daily).normalized().repeat)
         assertEquals(9, TaskDraft(title = "x", dueEpochDay = day, repeat = TaskRepeat(RepeatEvery.MONTH)).normalized().repeat!!.monthDay)
-    }
-
-    // ---- Words -------------------------------------------------------------------------------
-
-    @Test
-    fun repeatWords() {
-        assertEquals("Every day", daily.shortText(MONDAY, en))
-        assertEquals("Every week", weekly.shortText(MONDAY, en))
-        assertEquals("Weekdays", TaskRepeat(RepeatEvery.WEEK, days = listOf(5, 1, 2, 3, 4)).shortText(MONDAY, en))
-        assertEquals("Mon, Wed, Fri", TaskRepeat(RepeatEvery.WEEK, days = listOf(5, 3, 1)).shortText(MONDAY, en))
-        assertEquals("in the order the week starts", "Sun, Wed", TaskRepeat(RepeatEvery.WEEK, days = listOf(3, 7)).shortText(SUNDAY, en))
-        assertEquals("Every month", TaskRepeat(RepeatEvery.MONTH, monthDay = 3).shortText(MONDAY, en))
-
-        fun sentence(draft: TaskDraft) = draft.repeatSentence(MONDAY, en)
-        val wed = TaskDraft(title = "x", dueEpochDay = day)
-        assertNull(sentence(wed))
-        assertEquals("Every Wednesday", sentence(wed.copy(repeat = weekly)))
-        assertEquals("Every week, any day", sentence(wed.copy(repeat = weekly, wholeWeek = true)))
-        assertEquals("Every Mon, Wed and Fri", sentence(wed.copy(repeat = TaskRepeat(RepeatEvery.WEEK, days = listOf(1, 3, 5)))))
-        assertEquals("Every weekday, Monday to Friday", sentence(wed.copy(repeat = TaskRepeat(RepeatEvery.WEEK, days = listOf(1, 2, 3, 4, 5)))))
-        assertEquals("Every month on the 2nd", sentence(wed.copy(repeat = TaskRepeat(RepeatEvery.MONTH, monthDay = 2))))
-        assertEquals(
-            "Every month on the 31st, or the last day of shorter months",
-            sentence(wed.copy(repeat = TaskRepeat(RepeatEvery.MONTH, monthDay = 31))),
-        )
-        assertEquals(
-            listOf("1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st"),
-            listOf(1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31).map(::ordinal),
-        )
     }
 }
