@@ -193,4 +193,6 @@ screenshot tests also draw the main screens in Arabic (`a01`–`a14`).
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
 it uses are pinned to exact commit SHAs, and the Gradle distribution and wrapper JAR are checked
-against Gradle's published SHA-256 checksums.
+against Gradle's published SHA-256 checksums. The copy of Android that the Robolectric tests run
+on (about 200 MB) comes through Gradle like the other dependencies, so a dropped download is
+retried and the build server keeps it in its Gradle cache.

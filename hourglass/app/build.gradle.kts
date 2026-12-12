@@ -80,6 +80,17 @@ kotlin {
     }
 }
 
+// The tests run on a copy of Android 15 (sdk=35 in robolectric.properties), a 200 MB file. Left
+// alone, Robolectric downloads it by itself while the tests run, in a single try: a dropped
+// connection on the build server failed a whole build. Gradle fetches it instead, like every other
+// dependency (it retries, and the build server keeps it in its Gradle cache), and Robolectric is
+// told to look only there. A Robolectric upgrade can need a newer copy: the tests then stop with
+// the file name it wants, which goes in the dependency below.
+val robolectricAndroid: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.10.01")
     implementation(composeBom)
@@ -94,6 +105,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
+    robolectricAndroid("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7")
     testImplementation("androidx.compose.ui:ui-test-junit4")
     // Debug builds only (the published APK is a release build): an empty screen for UI tests.
     debugImplementation("androidx.compose.ui:ui-test-manifest")
@@ -102,4 +114,13 @@ dependencies {
 tasks.withType<Test>().configureEach {
     systemProperty("screenshots", renderScreenshots.toString())
     systemProperty("screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+
+    val androidJars: FileCollection = robolectricAndroid
+    inputs.files(androidJars).withPropertyName("robolectricAndroid").withPathSensitivity(PathSensitivity.NAME_ONLY)
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOf(
+            "-Drobolectric.offline=true",
+            "-Drobolectric.dependency.dir=${androidJars.singleFile.parentFile.absolutePath}",
+        )
+    }
 }
