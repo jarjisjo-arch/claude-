@@ -4,6 +4,7 @@ import app.hourglass.data.AesGcmCodec
 import app.hourglass.data.DataCodec
 import app.hourglass.focus.BlockingGaps
 import app.hourglass.focus.FocusService
+import app.hourglass.ui.MainActivity
 import javax.crypto.spec.SecretKeySpec
 
 /**
@@ -14,6 +15,7 @@ class TestHourglassApp : HourglassApp() {
     override fun onCreate() {
         BlockingGaps.reset()
         FocusService.clock = System::currentTimeMillis
+        MainActivity.inFront = false // a test that opened the app may have left it open
         super.onCreate()
     }
 

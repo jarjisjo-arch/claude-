@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.Crossfade
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
         /** Hourglass's own screens are in front: what they show needn't be a notification too. */
         @Volatile
         var inFront = false
-            private set
+            @VisibleForTesting internal set
     }
 }
 

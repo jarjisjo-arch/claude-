@@ -97,8 +97,8 @@ fun BlockingDialogs(active: ActiveSession, goal: Goal, perms: PermissionState) {
     val wouldAsk = active.isRunning && active.focus(goal).blocksApps && perms.appBlocking && !perms.background
     var asking by remember(active.id) { mutableStateOf(false) }
     LaunchedEffect(active.id, wouldAsk) {
-        // Once per session; when a gap is shown, its dialog is the one that asks.
-        if (wouldAsk && BlockingGaps.firstAskFor(active.id)) asking = gapText == null
+        // Once per session. A gap's dialog comes first, and closing it answers this too.
+        if (wouldAsk && BlockingGaps.firstAskFor(active.id)) asking = true
     }
 
     if (gapText != null) {

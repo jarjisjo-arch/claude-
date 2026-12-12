@@ -107,6 +107,15 @@ Closing the add/edit sheet keeps what you typed.
   If the phone stops Hourglass in the background anyway (or it's swiped away from the recent
   apps), an alarm once a minute starts blocking again; the alarm never wakes the phone. Turning
   the phone's clock back doesn't pause blocking.
+- **When the phone pauses it anyway**: Samsung phones pause apps soon after the screen goes off,
+  even while they show a notification, and a paused Hourglass can't block. A session that blocks
+  apps asks once, on the timer screen, for Hourglass to keep running in the background (if it may
+  not yet). If a blocked app still opens while Hourglass is paused, Hourglass notices as soon as it
+  runs again (it reads that app switch late) and says so on the Week tab and the timer screen,
+  with the fix: allow background running, or, when that's already allowed, turn off Power saving
+  and add Hourglass to *Never auto sleeping apps*. A notification says it too, at most every half
+  hour. If Android won't let blocking start again from the background, a notification asks to
+  open Hourglass, which starts it.
 - **Quiet mode**: Hourglass's own Do Not Disturb rule. Choose who can call and message you
   (everyone / contacts / favorites / nobody) and whether repeat callers ring. Alarms and media
   keep working; other notifications wait silently in the notification shade. Your own Do Not
@@ -168,7 +177,9 @@ Requires JDK 17+ and the Android SDK (platform 36).
 The tests include ones that run the app's Android parts without a phone (Robolectric): what other
 apps can reach, when app blocking starts and stops and how far back it reads, what brings it
 back (the once-a-minute check, the screen turning on, swiping the app away, the clock turned
-back), the overlay that covers a blocked app, the alarms and notification buttons, and taps through the real screens. The encryption tests cover how the data
+back), noticing a blocked app that opened while the phone had Hourglass paused (and not one
+covered in time, opened before the session, or opened just before the screen went off), the
+overlay that covers a blocked app, the alarms and notification buttons, and taps through the real screens. The encryption tests cover how the data
 key is made, locked, stored, unlocked and replaced, with a software key standing in for the
 Android Keystore (which only exists on a real phone). The task tests cover the sections, every
 repeat pattern's next date (missed days, ticking off early, short months, a changed first day of
@@ -177,7 +188,7 @@ week planner tests cover how free time is shared out (each day's share, past day
 staying put, too little free time, one weekly total, a week that starts on Sunday), fitting goals
 to the free time, and setting it all up by tapping through the screens. `WordsTest` checks the
 app's words in both languages (repeat rules, durations, Arabic plurals and digits), and the
-screenshot tests also draw the main screens in Arabic (`a01`–`a12`).
+screenshot tests also draw the main screens in Arabic (`a01`–`a14`).
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
 repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
