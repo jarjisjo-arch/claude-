@@ -81,8 +81,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        inFront = true
         // Keep the notification and alarms in step with the saved state.
         SessionController.resync(this, reapplyFocus = false)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        inFront = false
     }
 
     override fun onStop() {
@@ -96,6 +102,11 @@ class MainActivity : ComponentActivity() {
         const val ACTION_OPEN_TASKS = "app.hourglass.action.OPEN_TASKS"
         const val ACTION_OPEN_START = "app.hourglass.action.OPEN_START"
         const val EXTRA_GOAL = "goal"
+
+        /** Hourglass's own screens are in front: what they show needn't be a notification too. */
+        @Volatile
+        var inFront = false
+            private set
     }
 }
 

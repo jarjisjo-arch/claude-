@@ -69,6 +69,7 @@ import app.hourglass.data.Goal
 import app.hourglass.data.LoadProblem
 import app.hourglass.data.People
 import app.hourglass.data.SaveProblem
+import app.hourglass.focus.BlockingGaps
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.GoalProgress
 import app.hourglass.logic.Pace
@@ -115,6 +116,7 @@ fun HomeScreen(
     val plan = if (data.goals.isEmpty()) null else data.weekPlan(now, firstDay, zone)
     val saveProblem by Graph.repo.saveProblem.collectAsStateWithLifecycle()
     val loadProblem by Graph.repo.loadProblem.collectAsStateWithLifecycle()
+    val blockingGap by BlockingGaps.last.collectAsStateWithLifecycle()
     val resumeTick = rememberResumeTick()
     val perms = remember(resumeTick, data.active?.id) { PermissionState.read(context) }
 
@@ -161,6 +163,9 @@ fun HomeScreen(
             item(key = "load-problem") {
                 Banner(loadProblemText(problem), stringResource(R.string.ok), onAction = { Graph.repo.dismissLoadProblem() })
             }
+        }
+        blockingGap?.takeIf { it.stillApplies(perms) }?.let { gap ->
+            item(key = "blocking-paused") { BlockingPausedCard(gap, perms) }
         }
         if (active != null && activeGoal != null) {
             item(key = "now") {
@@ -595,7 +600,9 @@ fun FocusStatus(focus: FocusConfig, perms: PermissionState, running: Boolean, on
             StatusLine(HgIcons.Quiet, if (running) stringResource(R.string.quiet_mode_summary, quietSummary(resources(), focus)) else stringResource(R.string.quiet_off_break))
         }
         if (needsSetup) {
-            LinkButton(stringResource(R.string.focus_needs_setup_link), onSetup, color = c.accent)
+            // Blocking works but can stop when the screen is off: say that, not "needs setup".
+            val onlyBackground = focus.blocksApps && perms.appBlocking && !perms.background && !(focus.quiet && !perms.quietMode)
+            LinkButton(stringResource(if (onlyBackground) R.string.blocking_may_stop_link else R.string.focus_needs_setup_link), onSetup, color = c.accent)
         }
     }
 }

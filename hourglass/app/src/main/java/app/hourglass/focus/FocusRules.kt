@@ -16,6 +16,8 @@ class FocusRules(
     /** For the block screen: the goal's color, and how long the session was planned to last. */
     val colorIndex: Int? = null,
     val plannedMs: Long? = null,
+    /** When the session last started or came back from a break (the phone's clock). */
+    val runningSince: Long? = null,
 ) {
     fun blocks(pkg: String): Boolean {
         if (pkg in essentials) return false
@@ -45,6 +47,7 @@ class FocusRules(
                 locked = active.lock != null,
                 colorIndex = goal.colorIndex,
                 plannedMs = active.plannedMs,
+                runningSince = active.runningSince,
             )
         }
     }

@@ -14,20 +14,34 @@ class ForegroundAppTracker(private val usage: UsageStatsManager) {
         private set
     private var lastEventAt = 0L
 
-    fun update(now: Long) {
+    /** [pkg] was opened at [at] (the phone's clock). */
+    data class Opened(val pkg: String, val at: Long)
+
+    /**
+     * Reads the app switches since the last check and returns the apps opened since then, oldest
+     * first. The first check returns only the app in front: the ones before it can't be told apart
+     * from apps that were opened, and covered in time, before Hourglass was last stopped.
+     */
+    fun update(now: Long): List<Opened> {
         // The phone's clock was turned back: app switches from now on carry earlier times than the
         // last one seen, so start counting from the new time instead of ignoring them until the
         // clock catches up (which, with the clock turned back an hour, would stop blocking for an hour).
         if (lastEventAt > now + CLOCK_SLACK_MS) lastEventAt = now
-        val events = usage.queryEvents(readFrom(now, lastEventAt), now) ?: return
+        val first = lastEventAt == 0L
+        val seenUpTo = lastEventAt
+        val events = usage.queryEvents(readFrom(now, lastEventAt), now) ?: return emptyList()
+        val opened = mutableListOf<Opened>()
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED && event.timeStamp >= lastEventAt) {
                 packageName = event.packageName
                 lastEventAt = event.timeStamp
+                // Each check reads again from just before the last switch, so only later ones are new.
+                if (first || event.timeStamp > seenUpTo) opened += Opened(event.packageName, event.timeStamp)
             }
         }
+        return if (first) opened.takeLast(1) else opened
     }
 
     companion object {

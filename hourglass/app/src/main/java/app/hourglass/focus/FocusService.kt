@@ -45,7 +45,9 @@ import app.hourglass.ui.theme.HourglassTheme
  * still only one notification.
  *
  * It checks again the moment the screen turns on or the phone is unlocked. If the phone stops it in
- * the background, an alarm once a minute ([Alarms.scheduleFocusCheck]) starts it again.
+ * the background, an alarm once a minute ([Alarms.scheduleFocusCheck]) starts it again. If the
+ * phone paused it instead (Samsung's battery saving does, screen off), a blocked app opened
+ * meanwhile is read late, and [BlockingGaps] tells the person what happened and how to stop it.
  */
 class FocusService : Service() {
     private lateinit var thread: HandlerThread
@@ -59,9 +61,15 @@ class FocusService : Service() {
     private var overlay: View? = null
     private var overlayOwner: OverlayOwner? = null
 
+    /** Whether the screen was on at the last check; see [checkOnce]. */
+    private var screenWasOn = true
+
     override fun onBind(intent: Intent?) = null
 
-    /** The screen turning on or the phone being unlocked: check straight away, not after the pause the screen-off checks take. */
+    /**
+     * The screen turning on or the phone being unlocked: check straight away, not after the pause
+     * the screen-off checks take. The screen turning off: read the app switches up to then.
+     */
     private val wakeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = checkNow()
     }
@@ -72,7 +80,10 @@ class FocusService : Service() {
         worker = Handler(thread.looper)
         instance = this
         running = true
-        val wake = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) }
+        val wake = IntentFilter(Intent.ACTION_SCREEN_ON).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
         ContextCompat.registerReceiver(this, wakeReceiver, wake, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
@@ -107,9 +118,11 @@ class FocusService : Service() {
             )
         } catch (e: Exception) {
             Log.w(TAG, "Could not start app blocking", e)
+            BlockingGaps.blockingStopped(this)
             stopSelf()
             return START_NOT_STICKY
         }
+        BlockingGaps.blockingRuns(this)
         checkNow()
         return START_STICKY
     }
@@ -144,22 +157,35 @@ class FocusService : Service() {
     }
 
     /** Returns how long to wait before the next check, or 0 when blocking is no longer needed. */
-    private fun checkOnce(): Long {
+    @VisibleForTesting
+    internal fun checkOnce(): Long {
         val rules = FocusRules.current(this)
         if (rules == null || !Permissions.canBlockApps(this)) return 0
-        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return 3_000
-        updateForegroundApp()
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) {
+            // Reads the switches up to the screen going off once, so an app opened just before it
+            // isn't later taken for one opened while Hourglass was paused.
+            if (screenWasOn) updateForegroundApp(rules)
+            screenWasOn = false
+            return 3_000
+        }
+        screenWasOn = true
+        updateForegroundApp(rules)
         val pkg = foregroundPkg ?: return POLL_MS
         if (rules.blocks(pkg)) block(pkg) else main.post { hideOverlay() }
         return POLL_MS
     }
 
-    /** The app of the most recent "screen opened" event is the one in front. */
-    private fun updateForegroundApp() {
+    /**
+     * The app of the most recent "screen opened" event is the one in front. A blocked app opened
+     * long before this check read it was open uncovered: the phone had paused Hourglass.
+     */
+    private fun updateForegroundApp(rules: FocusRules) {
         val reader = tracker ?: getSystemService(UsageStatsManager::class.java)?.let(::ForegroundAppTracker) ?: return
         tracker = reader
-        reader.update(System.currentTimeMillis())
+        val now = clock()
+        val opened = reader.update(now)
         foregroundPkg = reader.packageName
+        BlockingGaps.missed(opened, rules, now)?.let { BlockingGaps.appOpened(this, it.pkg, it.at) }
     }
 
     private fun block(pkg: String) {
@@ -261,6 +287,10 @@ class FocusService : Service() {
         private const val TAG = "HourglassFocus"
         private const val POLL_MS = 700L
 
+        /** The phone's clock, which app switches are timed by. */
+        @VisibleForTesting
+        internal var clock: () -> Long = System::currentTimeMillis
+
         @Volatile
         var running = false
             private set
@@ -284,8 +314,10 @@ class FocusService : Service() {
                     ContextCompat.startForegroundService(ctx, intent)
                 } catch (e: Exception) {
                     // For example Android refusing a start from the background; the check alarm
-                    // tries again within a minute, and so does opening the app.
+                    // tries again within a minute, and so does opening the app, which the
+                    // notification this posts asks for.
                     Log.w(TAG, "Could not start app blocking", e)
+                    BlockingGaps.blockingStopped(ctx)
                 }
             } else if (running) {
                 ctx.stopService(intent)

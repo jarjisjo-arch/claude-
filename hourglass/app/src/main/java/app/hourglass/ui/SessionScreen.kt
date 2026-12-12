@@ -122,6 +122,7 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             Gap(12.dp)
         }
     }
+    BlockingDialogs(active, goal, perms)
 }
 
 @Composable

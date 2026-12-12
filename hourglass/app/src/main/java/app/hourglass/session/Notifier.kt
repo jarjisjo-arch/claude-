@@ -39,6 +39,8 @@ object Notifier {
     const val ID_BEHIND = 3
     const val ID_SUMMARY = 4
     const val ID_SAVE_PROBLEM = 5
+    const val ID_BLOCKING_PAUSED = 6
+    const val ID_BLOCKING_STOPPED = 7
     private const val ID_GOAL_REMINDER_BASE = 2000
     private const val ID_TASK_BASE = 100_000
     private const val ID_GOAL_REACHED_BASE = 1000
@@ -297,6 +299,36 @@ object Notifier {
             .setAutoCancel(true)
             .build()
         post(ctx, ID_SAVE_PROBLEM, notification)
+    }
+
+    /**
+     * The phone paused Hourglass in the background and [appName], a blocked app, opened meanwhile.
+     * Tapping opens Hourglass, which says what stops it happening again.
+     */
+    fun showBlockingPaused(ctx: Context, appName: String) {
+        val text = ctx.getString(R.string.paused_app_opened, appName) + " " + ctx.getString(R.string.n_tap_to_fix)
+        val notification = base(ctx, CH_ALERTS)
+            .setContentTitle(ctx.getString(R.string.paused_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+        post(ctx, ID_BLOCKING_PAUSED, notification)
+    }
+
+    /**
+     * The phone stopped Hourglass, and Android didn't let app blocking start again from the
+     * background. Opening Hourglass starts it, so tapping does. Removed once blocking runs again.
+     */
+    fun showBlockingStopped(ctx: Context) {
+        val text = ctx.getString(R.string.n_blocking_stopped_text)
+        val notification = base(ctx, CH_ALERTS)
+            .setContentTitle(ctx.getString(R.string.n_blocking_stopped_title))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+        post(ctx, ID_BLOCKING_STOPPED, notification)
     }
 
     fun showWeeklySummary(ctx: Context, title: String, lines: List<String>) {

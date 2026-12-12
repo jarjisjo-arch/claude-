@@ -36,7 +36,7 @@
     <string name="at_time">الساعة %1$s</string>
     <string name="back">رجوع</string>
     <string name="back_to_goals">العودة إلى أهدافك</string>
-    <string name="background_step">توقف الهواتف التطبيقات في الخلفية لتوفير البطارية، فيتوقف حظر التطبيقات معها. في الشاشة التالية اضغط «السماح»، ليبقى الحظر قائمًا طوال الجلسة.</string>
+    <string name="background_step">توقف الهواتف التطبيقات في الخلفية مؤقتًا لتوفير البطارية، خاصةً حين تكون الشاشة مطفأة، فيتوقف حظر التطبيقات معها. في الشاشة التالية اضغط «السماح»، ليبقى الحظر قائمًا طوال الجلسة.</string>
     <string name="block_apps">حظر تطبيقات</string>
     <string name="block_back_to_it">أنت تركّز على %1$s. هل تعود إليه؟</string>
     <string name="block_ended">انتهت جلسة التركيز أو توقفت مؤقتًا.</string>
@@ -44,6 +44,7 @@
     <string name="block_locked">أنت تركّز على %1$s، وهذه الجلسة مقفلة. سيُفتح %2$s من جديد عند انتهاء الوقت.</string>
     <string name="block_mode_explain">التطبيقات التي تختارها تعرض شاشة «أنت في وضع التركيز» بدل أن تُفتح.</string>
     <string name="block_until_pause">أنت تركّز على %1$s. سيُفتح التطبيق من جديد عندما توقف الجلسة مؤقتًا أو تنهيها.</string>
+    <string name="blocking_may_stop_link">قد يتوقف الحظر عند إطفاء الشاشة. أصلح ذلك ‹</string>
     <string name="calls_from">المكالمات من</string>
     <string name="cancel">إلغاء</string>
     <string name="cant_be_undone">لا يمكن التراجع عن ذلك.</string>
@@ -157,6 +158,8 @@
     <string name="join_and">%1$s و%2$s</string>
     <string name="keep_balance">حافظ على التوازن</string>
     <string name="keep_it">أبقِها</string>
+    <string name="keep_on_text">يوقف هاتفك التطبيقات في الخلفية مؤقتًا لتوفير البطارية، فيتوقف حظر التطبيقات معها وتنفتح التطبيقات المحظورة. في الشاشة التالية اضغط «السماح»، ليستمر الحظر طوال الجلسة.</string>
+    <string name="keep_on_title">إبقاء الحظر قائمًا عند إطفاء الشاشة؟</string>
     <string name="language">اللغة</string>
     <string name="last_day_of_week">آخر يوم في الأسبوع</string>
     <string name="last_n_weeks">آخر %1$d أسبوعًا</string>
@@ -198,6 +201,8 @@
     <string name="more_time_for">وقت أكثر لـ%1$s</string>
     <string name="n_behind_line">%1$s: متأخر %2$s · نحو %3$s يوميًا</string>
     <string name="n_behind_title">أنت متأخر %1$s في %2$s</string>
+    <string name="n_blocking_stopped_text">أوقف هاتفك Hourglass في الخلفية، فتوقّف حظر التطبيقات. اضغط لإعادة تشغيله.</string>
+    <string name="n_blocking_stopped_title">توقّف حظر التطبيقات</string>
     <string name="n_for_goal">لـ%1$s</string>
     <string name="n_goal_reached">%1$s: تحقق الهدف الأسبوعي 🎉</string>
     <string name="n_goal_reached_text">أنجزت %1$s من %2$s هذا الأسبوع. وكل ما يزيد مكسب إضافي.</string>
@@ -211,6 +216,7 @@
     <string name="n_session_complete">اكتملت الجلسة: %1$s من %2$s</string>
     <string name="n_session_ends_at">تنتهي الجلسة عند %1$s</string>
     <string name="n_session_started_no_limit">بدأت الجلسة عند %1$s · دون حد زمني</string>
+    <string name="n_tap_to_fix">اضغط لإصلاح ذلك.</string>
     <string name="n_task_reminder">تذكير بمهمة</string>
     <string name="n_this_week_tap_note">هذا الأسبوع: %1$s من %2$s. اضغط لإضافة ملاحظة.</string>
     <string name="n_time_for">حان وقت %1$s</string>
@@ -239,6 +245,7 @@
     <string name="no_pausing_early">لا إيقاف مؤقت ولا إنهاء مبكر، فتبقى التطبيقات المحظورة محظورة</string>
     <string name="no_sessions_week">لا جلسات هذا الأسبوع.</string>
     <string name="no_tasks_text">أضف الخطوات الصغيرة التي تقرّبك من أهدافك، مثل «اقرأ الفصل الرابع». وإن حدّدت وقتًا لمهمة، ذكّرك التطبيق بها.</string>
+    <string name="not_now">ليس الآن</string>
     <string name="not_set_up">غير مُعدّ</string>
     <string name="nothing_due_today">لا شيء مستحق اليوم</string>
     <string name="nothing_logged">لم يُسجَّل شيء</string>
@@ -274,6 +281,11 @@
     <string name="pause">إيقاف مؤقت</string>
     <string name="pause_stop_come_back">يعود الإيقاف المؤقت والإنهاء عند انتهاء الوقت.</string>
     <string name="paused">متوقفة مؤقتًا</string>
+    <string name="paused_app_opened">أوقف هاتفك Hourglass مؤقتًا، فانفتح %1$s دون حظر.</string>
+    <string name="paused_blocking_off">أوقف هاتفك Hourglass، فتوقّف حظر التطبيقات لبعض الوقت.</string>
+    <string name="paused_fix_allow">اسمح لـ Hourglass بالاستمرار في العمل في الخلفية حتى لا يتكرر ذلك.</string>
+    <string name="paused_fix_samsung">لمنع ذلك، أوقف «توفير الطاقة» أثناء الجلسات، وأضف Hourglass إلى «التطبيقات التي لا تدخل وضع السكون أبدًا»: من الإعدادات، ثم البطارية، ثم حدود الاستخدام في الخلفية.</string>
+    <string name="paused_title">توقّف الحظر مؤقتًا</string>
     <string name="people_contacts">جهات الاتصال</string>
     <string name="people_contacts_title">جهات الاتصال</string>
     <string name="people_everyone">الجميع</string>

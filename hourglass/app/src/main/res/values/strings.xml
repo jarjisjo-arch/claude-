@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="allow_background">Let it keep running</string>
     <string name="app_name" translatable="false">Hourglass</string>
     <string name="about_a_day">About %1$s a day</string>
     <string name="add_a_goal">Add a goal</string>
@@ -17,6 +16,7 @@
     <string name="all_done_text">Everything on your list is ticked off. Enjoy the quiet.</string>
     <string name="all_done_today">All done for today 🎉</string>
     <string name="all_time">All time</string>
+    <string name="allow_background">Let it keep running</string>
     <string name="allow_dnd_access">Allow Do Not Disturb access</string>
     <string name="allow_mode_explain">Only the apps you pick open. Phone, Settings, keyboard and home screen always work.</string>
     <string name="allow_notifications">Allow notifications</string>
@@ -37,7 +37,7 @@
     <string name="at_time">At %1$s</string>
     <string name="back">Back</string>
     <string name="back_to_goals">Back to your goals</string>
-    <string name="background_step">Phones stop apps in the background to save battery, and app blocking stops with them. On the next screen, tap Allow, so blocking stays on for the whole session.</string>
+    <string name="background_step">Phones pause apps in the background to save battery, mostly while the screen is off, and app blocking stops with them. On the next screen, tap Allow, so blocking stays on for the whole session.</string>
     <string name="block_apps">Block apps</string>
     <string name="block_back_to_it">You\'re focusing on %1$s. Back to it?</string>
     <string name="block_ended">Your focus session ended or is paused.</string>
@@ -45,6 +45,7 @@
     <string name="block_locked">You\'re focusing on %1$s, and this session is locked. %2$s opens again when the time is up.</string>
     <string name="block_mode_explain">The apps you pick show a \"you\'re focusing\" screen instead of opening.</string>
     <string name="block_until_pause">You\'re focusing on %1$s. It opens again when you pause or stop the session.</string>
+    <string name="blocking_may_stop_link">Blocking can stop when the screen is off. Fix this ›</string>
     <string name="calls_from">Calls from</string>
     <string name="cancel">Cancel</string>
     <string name="cant_be_undone">This can\'t be undone.</string>
@@ -158,6 +159,8 @@
     <string name="join_and">%1$s and %2$s</string>
     <string name="keep_balance">Keep balance</string>
     <string name="keep_it">Keep it</string>
+    <string name="keep_on_text">Your phone pauses apps in the background to save battery, and app blocking stops with them, so blocked apps can open. On the next screen, tap Allow, so blocking lasts the whole session.</string>
+    <string name="keep_on_title">Keep blocking on when the screen is off?</string>
     <string name="language">Language</string>
     <string name="last_day_of_week">Last day of the week</string>
     <string name="last_n_weeks">Last %1$d weeks</string>
@@ -199,6 +202,8 @@
     <string name="more_time_for">More time for %1$s</string>
     <string name="n_behind_line">%1$s: %2$s behind · about %3$s a day</string>
     <string name="n_behind_title">You\'re %1$s behind on %2$s</string>
+    <string name="n_blocking_stopped_text">Your phone stopped Hourglass in the background, so app blocking is off. Tap to turn it back on.</string>
+    <string name="n_blocking_stopped_title">App blocking stopped</string>
     <string name="n_for_goal">For %1$s</string>
     <string name="n_goal_reached">%1$s: weekly goal reached 🎉</string>
     <string name="n_goal_reached_text">You\'ve done %1$s of %2$s this week. Anything more is a bonus.</string>
@@ -212,6 +217,7 @@
     <string name="n_session_complete">Session complete: %1$s of %2$s</string>
     <string name="n_session_ends_at">Session ends at %1$s</string>
     <string name="n_session_started_no_limit">Session started at %1$s · no time limit</string>
+    <string name="n_tap_to_fix">Tap to fix this.</string>
     <string name="n_task_reminder">Task reminder</string>
     <string name="n_this_week_tap_note">This week: %1$s of %2$s. Tap to add a note.</string>
     <string name="n_time_for">Time for %1$s</string>
@@ -240,6 +246,7 @@
     <string name="no_pausing_early">No pausing or stopping early, so blocked apps stay blocked</string>
     <string name="no_sessions_week">No sessions this week.</string>
     <string name="no_tasks_text">Add the small steps that move your goals forward, like \"Read chapter 4\". A time on a task reminds you.</string>
+    <string name="not_now">Not now</string>
     <string name="not_set_up">Not set up</string>
     <string name="nothing_due_today">Nothing due today</string>
     <string name="nothing_logged">Nothing logged</string>
@@ -275,6 +282,11 @@
     <string name="pause">Pause</string>
     <string name="pause_stop_come_back">Pause and Stop come back when the time is up.</string>
     <string name="paused">Paused</string>
+    <string name="paused_app_opened">Your phone paused Hourglass, so %1$s opened without being blocked.</string>
+    <string name="paused_blocking_off">Your phone stopped Hourglass, so app blocking was off for a while.</string>
+    <string name="paused_fix_allow">Let Hourglass keep running in the background so it doesn\'t happen again.</string>
+    <string name="paused_fix_samsung">To stop this, turn off Power saving during sessions, and add Hourglass to Never auto sleeping apps (Settings › Battery › Background usage limits).</string>
+    <string name="paused_title">Blocking was paused</string>
     <string name="people_contacts">contacts</string>
     <string name="people_contacts_title">Contacts</string>
     <string name="people_everyone">everyone</string>

@@ -66,7 +66,9 @@ object Permissions {
     @SuppressLint("BatteryLife") // App blocking only works while Hourglass runs; installed from a link, not Google Play.
     fun allowBackground(ctx: Context) {
         val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", ctx.packageName, null))
-        if (!tryLaunch(ctx, ask)) launch(ctx, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        // Without that dialog, Hourglass's own app info page has the setting (under Battery), which
+        // is easier to find than the phone's list of every app.
+        if (!tryLaunch(ctx, ask)) openAppInfo(ctx)
     }
 
     /** Opens Hourglass's own Usage access switch where the phone supports it, otherwise the list. */

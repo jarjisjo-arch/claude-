@@ -326,6 +326,57 @@ class ScreenshotTest {
         shootArabic("a12-focus-setup-ar-dark") { app.hourglass.ui.FocusSetupScreen(nav) }
     }
 
+    // ---- When the phone pauses Hourglass ------------------------------------------------------
+
+    private fun installInstagram() = org.robolectric.Shadows.shadowOf(TestData.app.packageManager).installPackage(
+        android.content.pm.PackageInfo().apply {
+            packageName = "com.instagram.android"
+            applicationInfo = android.content.pm.ApplicationInfo().apply {
+                packageName = "com.instagram.android"
+                nonLocalizedLabel = "Instagram"
+            }
+        },
+    )
+
+    @Test
+    fun blockingPausedHome() {
+        installInstagram()
+        TestData.grantAppBlocking(background = false)
+        app.hourglass.focus.BlockingGaps.appOpened(TestData.app, "com.instagram.android", now - 30_000)
+        shoot("40-blocking-paused-home") { HomeScreen(sample(), now, nav) }
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun keepBlockingOnDialog() {
+        TestData.grantAppBlocking(background = false)
+        shootTopWindow("41-keep-blocking-on-dark") { SessionScreen(sample(), now, nav) }
+    }
+
+    @Test
+    fun blockingPausedAlreadyAllowed() {
+        installInstagram()
+        TestData.grantAppBlocking()
+        app.hourglass.focus.BlockingGaps.appOpened(TestData.app, "com.instagram.android", now - 30_000)
+        shootTopWindow("42-blocking-paused-allowed") { SessionScreen(sample(), now, nav) }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-xxhdpi")
+    fun arabicBlockingPausedHome() {
+        installInstagram()
+        TestData.grantAppBlocking(background = false)
+        app.hourglass.focus.BlockingGaps.appOpened(TestData.app, "com.instagram.android", now - 30_000)
+        shootArabic("a13-blocking-paused-home-ar") { HomeScreen(arabic(sample()), now, nav) }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-ldrtl-w393dp-h852dp-night-xxhdpi")
+    fun arabicKeepBlockingOnDialog() {
+        TestData.grantAppBlocking(background = false)
+        shootArabic("a14-keep-blocking-on-ar-dark", topWindow = true) { SessionScreen(arabic(sample()), now, nav) }
+    }
+
     @Test
     @Config(qualifiers = "+night")
     fun fitDialog() = shootTopWindow("35-fit-dialog-dark") {
