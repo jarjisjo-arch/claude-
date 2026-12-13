@@ -4,8 +4,11 @@ import android.content.res.Resources
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -388,6 +392,7 @@ private fun DaysCard(plan: WeekPlan) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DayRow(day: PlanDay) {
     val c = Hg.colors
@@ -395,15 +400,18 @@ private fun DayRow(day: PlanDay) {
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (day.isToday) c.accent.copy(alpha = if (c.isDark) 0.10f else 0.08f) else Color.Transparent)
+            .background(if (day.isToday) c.accent.copy(alpha = 0.08f) else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(Modifier.width(48.dp)) {
+        // Wide enough for the longest day name ("الخميس" in Arabic), which never wraps.
+        Column(Modifier.width(60.dp)) {
             Text(
                 shortDay(day.date.dayOfWeek),
                 style = Hg.type.labelLarge,
                 color = if (day.isPast) c.textTertiary else c.text,
+                maxLines = 1,
+                softWrap = false,
             )
             Text(
                 if (day.isToday) stringResource(R.string.today) else formatNumber(day.date.dayOfMonth.toLong()),
@@ -448,13 +456,22 @@ private fun DayRow(day: PlanDay) {
                         }
                     }
                 }
-                else -> Text(
-                    day.items.joinToString(" · ") { "${it.goal.name} ${formatDuration(it.ms)}" },
-                    style = Hg.type.bodyMedium,
-                    color = if (day.isPast) c.textSecondary else c.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Each goal's time after a dot of its color, so a long day never gets cut off.
+                else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    day.items.forEach { item ->
+                        val said = "${item.goal.name} ${formatDuration(item.ms)}"
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics { contentDescription = said }) {
+                            GoalDot(GoalPalette.color(item.goal.colorIndex), size = 8.dp)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                formatDuration(item.ms),
+                                style = Hg.type.bodyMedium,
+                                color = if (day.isPast) c.textSecondary else c.text,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
             if (day.items.isNotEmpty() || day.freeMs > 0) {
                 Gap(8.dp)

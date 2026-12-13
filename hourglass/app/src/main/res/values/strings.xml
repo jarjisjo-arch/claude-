@@ -9,7 +9,6 @@
     <string name="add_task">Add task</string>
     <string name="add_time_by_hand">Add time by hand</string>
     <string name="add_x">Add %1$s</string>
-    <string name="again">Again</string>
     <string name="all_apps_work">All apps work during sessions.</string>
     <string name="all_clear">All clear</string>
     <string name="all_done">All done</string>
@@ -37,14 +36,17 @@
     <string name="at_time">At %1$s</string>
     <string name="back">Back</string>
     <string name="back_to_goals">Back to your goals</string>
+    <string name="back_to_x">Back to %1$s</string>
     <string name="background_step">Phones pause apps in the background to save battery, mostly while the screen is off, and app blocking stops with them. On the next screen, tap Allow, so blocking stays on for the whole session.</string>
     <string name="block_apps">Block apps</string>
     <string name="block_back_to_it">You\'re focusing on %1$s. Back to it?</string>
     <string name="block_ended">Your focus session ended or is paused.</string>
     <string name="block_in_session">You\'re in a focus session.</string>
     <string name="block_locked">You\'re focusing on %1$s, and this session is locked. %2$s opens again when the time is up.</string>
+    <string name="block_minutes_into">You\'re %1$s into %2$s. Back to it?</string>
     <string name="block_mode_explain">The apps you pick show a \"you\'re focusing\" screen instead of opening.</string>
     <string name="block_until_pause">You\'re focusing on %1$s. It opens again when you pause or stop the session.</string>
+    <string name="blocked_until_x">Blocked by Hourglass until %1$s</string>
     <string name="blocking_may_stop_link">Blocking can stop when the screen is off. Fix this ›</string>
     <string name="calls_from">Calls from</string>
     <string name="cancel">Cancel</string>
@@ -124,7 +126,7 @@
     <string name="focus_time_caps">FOCUS TIME</string>
     <string name="focusing">Focusing</string>
     <string name="focusing_on_x">Focusing on %1$s</string>
-    <string name="font_credit">Set in Fraunces, Manrope, IBM Plex Sans Arabic and Markazi Text, under the SIL Open Font License.</string>
+    <string name="font_credit">Set in Sora, Manrope and IBM Plex Sans Arabic, under the SIL Open Font License.</string>
     <string name="for_a_goal_optional">For a goal (optional)</string>
     <string name="for_goals_of_free">for goals, of %1$s free</string>
     <string name="free_hours_whole_week">Free hours in a whole week</string>
@@ -144,7 +146,7 @@
     <string name="goals">Goals</string>
     <string name="goals_fit_exactly">Your goals fit your free time exactly</string>
     <string name="goals_reset_at">Weekly goals reset at midnight at the start of %1$s.</string>
-    <string name="header_done_of">of %1$s done across your goals</string>
+    <string name="header_done_of">of %1$s done</string>
     <string name="heatmap_explain">Each square is a day, each column a week. Brighter means more time.</string>
     <string name="hours_label">hours</string>
     <string name="hours_per_day">Hours per day</string>
@@ -170,6 +172,7 @@
     <string name="later_section">Later</string>
     <string name="left_in_session">left in this session</string>
     <string name="left_of_target">left of %1$s</string>
+    <string name="left_of_your_week">left of your %1$s this week</string>
     <string name="left_this_week">left this week</string>
     <string name="less">Less</string>
     <string name="less_time_for">Less time for %1$s</string>
@@ -394,9 +397,11 @@
     <string name="texts_from">Texts and messages from</string>
     <string name="this_app">This app</string>
     <string name="this_goal">this goal</string>
+    <string name="this_session">This session</string>
     <string name="this_week">This week</string>
     <string name="time_each_week">Time each week</string>
     <string name="today">Today</string>
+    <string name="today_mark">today</string>
     <string name="todays_plan">Today\'s plan</string>
     <string name="tomorrow">Tomorrow</string>
     <string name="too_short_not_saved">Sessions under a minute aren\'t saved.</string>
@@ -429,10 +434,11 @@
     <string name="what_to_do">What do you need to do?</string>
     <string name="whats_next">What\'s next?</string>
     <string name="when_label">When</string>
+    <string name="while_you_focus">While you focus</string>
     <string name="x_3_ready">%1$d/3 ready</string>
+    <string name="x_can_wait">%1$s can wait</string>
     <string name="x_done">%1$s done</string>
     <string name="x_free_a_week">%1$s free a week</string>
-    <string name="x_is_blocked">%1$s is blocked</string>
     <string name="x_is_open_again">%1$s is open again</string>
     <string name="x_left_this_week">%1$s left this week</string>
     <string name="x_of_3_ready">%1$d of 3 parts ready</string>

@@ -8,18 +8,20 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 
 ## The look
 
-Hourglass's design is called **Sand & Dusk**:
+Hourglass's design is called **Dune Night**, made in Google Stitch:
 
-- **A real hourglass.** The Week screen, the timer and the "you're focusing" screen show your
-  session's sand running from the top bulb into the bottom one (the week's sand when a session has
-  no time limit). A locked session gets sand-colored caps and a lock at the waist.
-- **Dusk and Day.** Warm night colors, and a light sand version, follow the phone's dark mode.
-  Each goal has its own sand color, used on its cards, bars, check circles and timer.
-- **Type.** Fraunces (a soft serif) for titles and the big numbers, Manrope for everything else.
-  Arabic letters use IBM Plex Sans Arabic (with Manrope) and Markazi Text (with Fraunces): each
-  Latin font falls back to its Arabic partner, so Latin and Arabic text both get a face made for
-  them, in either language. All four are under the SIL Open Font License 1.1; the license texts
-  ship in `app/src/main/assets/licenses/`.
+- **A real hourglass.** The Week screen, the timer and the "you're focusing" screen show a glowing
+  glass whose sand runs from the top bulb into the bottom one (the session's sand, or the week's
+  when a session has no time limit). A locked session gets sand-colored caps and a lock at the
+  waist. Each goal card has a slim hourglass that fills as the week's hours get done.
+- **A quiet desert night.** Deep midnight surfaces with glowing sand-gold; the app stays dark
+  whatever the phone's setting. Each goal has its own color, used on its cards, bars, check circles
+  and timer.
+- **Type.** Sora for titles and every big number (its digits all take the same width, so clocks
+  don't jiggle), Manrope for everything else. Arabic letters use IBM Plex Sans Arabic: each Latin
+  font falls back to it, so Latin and Arabic text both get a face made for them, in either
+  language. All three are under the SIL Open Font License 1.1; the license texts ship in
+  `app/src/main/assets/licenses/`.
 - **Three tabs** in a floating dock: **Week** (your goals), **Tasks** and **Review**. Settings
   are behind the sliders button on the Week screen.
 - **The icon** is the same glass, half run through, with a one-color version for themed icons.

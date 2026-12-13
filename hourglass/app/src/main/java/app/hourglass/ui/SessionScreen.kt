@@ -1,12 +1,14 @@
 package app.hourglass.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -36,10 +38,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.hourglass.R
+import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
 import app.hourglass.focus.PermissionState
 import app.hourglass.logic.firstDayOf
 import app.hourglass.logic.formatClock
+import app.hourglass.logic.formatDuration
 import app.hourglass.logic.progressFor
 import app.hourglass.session.SessionController
 import app.hourglass.ui.theme.GoalPalette
@@ -74,7 +78,7 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
         Modifier
             .fillMaxSize()
             .background(c.canvas)
-            .background(Brush.verticalGradient(0f to color.copy(alpha = if (c.isDark) 0.10f else 0.12f), 0.55f to Color.Transparent)),
+            .background(Brush.verticalGradient(0f to color.copy(alpha = 0.07f), 0.55f to Color.Transparent)),
     ) {
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp, vertical = 8.dp),
@@ -85,12 +89,8 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
                 Spacer(Modifier.weight(1f))
                 SessionStatusPill(active, now, goal)
             }
-            Gap(10.dp)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalTile(goal.emoji, goal.name, color, size = 34.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            Gap(6.dp)
+            GoalChip(goal.emoji, goal.name, color)
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
                 Glass(
                     left = glassLeft(active, now, progress),
@@ -101,17 +101,21 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             }
             FixedDigits(
                 if (remaining > 0) formatClock(remaining, roundUp = true) else "+" + formatClock(-remaining),
-                style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.84f),
+                style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.9f),
                 color = c.text,
             )
             Text(
-                stringResource(if (remaining > 0) R.string.left_this_week else R.string.extra_this_week),
+                if (remaining > 0) {
+                    stringResource(R.string.left_of_your_week, formatDuration(progress.target.targetMs))
+                } else {
+                    stringResource(R.string.extra_this_week)
+                },
                 style = Hg.type.bodyLarge,
                 color = c.textSecondary,
             )
-            Gap(16.dp)
-            SessionLine(active, now, color, centered = true)
             Gap(18.dp)
+            SessionCard(active, now, color)
+            Gap(16.dp)
             FocusStatus(active.focus(goal), perms, running = active.isRunning, onSetup = { nav.focusSetup() })
             Gap(18.dp)
             if (locked) {
@@ -123,6 +127,58 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
         }
     }
     BlockingDialogs(active, goal, perms)
+}
+
+/** The goal's name and emoji on a soft pill of its color. */
+@Composable
+private fun GoalChip(emoji: String, name: String, color: Color) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.12f))
+            .border(1.dp, color.copy(alpha = 0.32f), CircleShape)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (emoji.isNotBlank()) {
+            Text(emoji, style = Hg.type.bodyLarge)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(name, style = Hg.type.labelLarge, color = Hg.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** "This session 0:25:00 of 1h", its bar, and when it ends. */
+@Composable
+private fun SessionCard(active: ActiveSession, now: Long, color: Color) {
+    val c = Hg.colors
+    val elapsed = active.elapsedMs(now)
+    val planned = active.plannedMs
+    val end = active.plannedEndAt()
+    HgCard(padding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.this_session), style = Hg.type.labelLarge, color = c.text, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                if (planned != null) stringResource(R.string.x_of_y, formatClock(elapsed), formatDuration(planned)) else formatClock(elapsed),
+                style = Hg.type.labelLarge.copy(fontFeatureSettings = "tnum"),
+                color = c.textSecondary,
+            )
+        }
+        val note = when {
+            planned != null -> end?.takeIf { !active.isLocked(now) }?.let { stringResource(R.string.ends_at, timeOfDay(it)) }
+            !active.isRunning -> stringResource(R.string.paused)
+            else -> null
+        }
+        if (planned != null) {
+            Gap(12.dp)
+            SandBar(elapsed.toFloat() / planned, color, height = 6.dp)
+        }
+        if (note != null) {
+            Gap(10.dp)
+            Text(note, style = Hg.type.bodySmall, color = c.textSecondary)
+        }
+    }
 }
 
 @Composable
@@ -159,7 +215,7 @@ private fun BigRoundButton(label: String, icon: ImageVector, fill: Color, conten
     ) {
         Box(
             Modifier
-                .size(74.dp)
+                .size(70.dp)
                 .clip(CircleShape)
                 .background(fill)
                 .indication(interaction, ripple(color = content)),

@@ -295,6 +295,7 @@ class ScreenshotTest {
             onOpenHourglass = {},
             goalColorIndex = 0,
             plannedMs = HOUR,
+            endsAt = now + 34 * MINUTE + 12_000,
         )
     }
 
@@ -456,6 +457,7 @@ class ScreenshotTest {
             onOpenHourglass = {},
             goalColorIndex = 0,
             plannedMs = HOUR,
+            endsAt = now + 34 * MINUTE + 12_000,
         )
     }
 

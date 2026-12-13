@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.hourglass.R
+import app.hourglass.logic.MINUTE
 import app.hourglass.logic.formatClock
+import app.hourglass.logic.formatDuration
 import app.hourglass.ui.AppLanguage
 import app.hourglass.ui.ButtonSize
 import app.hourglass.ui.ButtonStyle
@@ -47,6 +50,8 @@ import app.hourglass.ui.MainActivity
 import app.hourglass.ui.Pill
 import app.hourglass.ui.PillTone
 import app.hourglass.ui.rememberNow
+import app.hourglass.ui.sandGrain
+import app.hourglass.ui.timeOfDay
 import app.hourglass.ui.theme.GoalPalette
 import app.hourglass.ui.theme.Hg
 import app.hourglass.ui.theme.HourglassTheme
@@ -62,7 +67,8 @@ class BlockActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is always dark, so the bars' icons are always light.
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         blockedPkg = intent.getStringExtra(EXTRA_PKG)
         onBackPressedDispatcher.addCallback(
             this,
@@ -127,12 +133,13 @@ internal fun LiveBlockScreen(pkg: String?, onHome: () -> Unit, onOpenHourglass: 
         onOpenHourglass = onOpenHourglass,
         goalColorIndex = rules?.colorIndex,
         plannedMs = rules?.plannedMs,
+        endsAt = rules?.plannedEndAt,
     )
 }
 
 /**
  * The "you're focusing" screen: the session's hourglass with its sand running, how long until
- * the app opens again, and a way out to the home screen.
+ * the app opens again, a way back to the session, and a way out to the home screen.
  */
 @Composable
 internal fun BlockScreen(
@@ -145,6 +152,7 @@ internal fun BlockScreen(
     onOpenHourglass: () -> Unit,
     goalColorIndex: Int? = null,
     plannedMs: Long? = null,
+    endsAt: Long? = null,
 ) {
     val c = Hg.colors
     val color = goalColorIndex?.let { GoalPalette.color(it) } ?: c.accent
@@ -154,7 +162,8 @@ internal fun BlockScreen(
         Modifier
             .fillMaxSize()
             .background(c.canvas)
-            .background(Brush.verticalGradient(0f to color.copy(alpha = if (c.isDark) 0.14f else 0.16f), 0.6f to Color.Transparent)),
+            .background(Brush.verticalGradient(0f to color.copy(alpha = 0.08f), 0.6f to Color.Transparent))
+            .sandGrain(c.accent, spacing = 18.dp),
     ) {
         Column(
             Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 28.dp, vertical = 24.dp),
@@ -164,7 +173,8 @@ internal fun BlockScreen(
             when {
                 !stillBlocked -> Pill(stringResource(R.string.session_paused_or_over), PillTone.Muted)
                 locked -> Pill(stringResource(R.string.locked_session), PillTone.Sand, icon = HgIcons.Lock)
-                else -> Pill(stringResource(R.string.focusing), PillTone.Good, dot = true)
+                goalName != null -> Pill(stringResource(R.string.focusing_on_x, goalName), PillTone.Sand, dot = true)
+                else -> Pill(stringResource(R.string.focusing), PillTone.Sand, dot = true)
             }
             Gap(24.dp)
             Glass(
@@ -175,11 +185,11 @@ internal fun BlockScreen(
                     locked -> GlassState.LOCKED
                     else -> GlassState.RUNNING
                 },
-                modifier = Modifier.height(200.dp),
+                modifier = Modifier.height(180.dp),
             )
-            Gap(24.dp)
+            Gap(28.dp)
             if (timeLeft != null) {
-                FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.displayLarge, color = c.text)
+                FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.85f), color = c.text)
                 Text(
                     if (locked) stringResource(R.string.until_x_opens, appName) else stringResource(R.string.left_in_session),
                     style = Hg.type.bodyMedium,
@@ -188,7 +198,7 @@ internal fun BlockScreen(
                 Gap(20.dp)
             }
             Text(
-                if (stillBlocked) stringResource(R.string.x_is_blocked, appName) else stringResource(R.string.x_is_open_again, appName),
+                if (stillBlocked) stringResource(R.string.x_can_wait, appName) else stringResource(R.string.x_is_open_again, appName),
                 style = Hg.type.titleMedium,
                 color = c.text,
                 textAlign = TextAlign.Center,
@@ -199,6 +209,8 @@ internal fun BlockScreen(
                     !stillBlocked -> stringResource(R.string.block_ended)
                     goalName == null -> stringResource(R.string.block_in_session)
                     locked && timeLeft != null -> stringResource(R.string.block_locked, goalName, appName)
+                    timeLeft != null && plannedMs != null && plannedMs - timeLeft >= MINUTE ->
+                        stringResource(R.string.block_minutes_into, formatDuration(plannedMs - timeLeft), goalName)
                     timeLeft != null -> stringResource(R.string.block_back_to_it, goalName)
                     else -> stringResource(R.string.block_until_pause, goalName)
                 },
@@ -207,10 +219,18 @@ internal fun BlockScreen(
                 color = c.textSecondary,
                 modifier = Modifier.widthIn(max = 360.dp),
             )
-            Gap(32.dp)
-            HgButton(stringResource(R.string.go_home_screen), onClick = onHome, icon = HgIcons.Phone, modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp))
+            Gap(36.dp)
+            HgButton(
+                if (stillBlocked && goalName != null) stringResource(R.string.back_to_x, goalName) else stringResource(R.string.open_hourglass),
+                onClick = onOpenHourglass,
+                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
+            )
             Gap(8.dp)
-            HgButton(stringResource(R.string.open_hourglass), onClick = onOpenHourglass, style = ButtonStyle.Ghost, size = ButtonSize.M, icon = HgIcons.Hourglass)
+            HgButton(stringResource(R.string.go_home_screen), onClick = onHome, style = ButtonStyle.Ghost, size = ButtonSize.M, icon = HgIcons.Phone)
+            if (stillBlocked && timeLeft != null && endsAt != null) {
+                Gap(14.dp)
+                Text(stringResource(R.string.blocked_until_x, timeOfDay(endsAt)), style = Hg.type.bodySmall, color = c.textTertiary, textAlign = TextAlign.Center)
+            }
         }
     }
 }

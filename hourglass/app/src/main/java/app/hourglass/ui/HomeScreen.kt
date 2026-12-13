@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
@@ -94,6 +97,7 @@ import app.hourglass.ui.theme.GoalPalette
 import app.hourglass.ui.theme.Hg
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 /**
  * The Week tab. [requestedStart] is a goal whose start screen was asked for from outside (a
@@ -143,7 +147,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") {
-            WeekHeader(week = week, now = now, progress = progress, onSettings = { nav.settings() })
+            WeekHeader(week = week, now = now, progress = progress, running = active?.isRunning == true, onSettings = { nav.settings() })
         }
         saveProblem?.let { saveProblemKind ->
             item(key = "save-problem") {
@@ -201,7 +205,7 @@ fun HomeScreen(
                 HgButton(
                     stringResource(R.string.add_a_goal),
                     onClick = { nav.editGoal(null) },
-                    style = ButtonStyle.Outline,
+                    style = ButtonStyle.Dashed,
                     icon = HgIcons.Add,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -247,12 +251,11 @@ fun Pace.tickFraction(): Float? {
 }
 
 @Composable
-private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSettings: () -> Unit) {
+private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, running: Boolean, onSettings: () -> Unit) {
     val c = Hg.colors
     val daysLeft = 7 - ChronoUnit.DAYS.between(week.startDate, toDate(now, week.zone)).toInt()
-    val doneMs = progress.sumOf { minOf(it.doneMs, it.target.targetMs) }
     val targetMs = progress.sumOf { it.target.targetMs }
-    Column(Modifier.padding(bottom = 6.dp)) {
+    Column(Modifier.padding(bottom = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -269,31 +272,66 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSe
                 Gap(6.dp)
                 Text(stringResource(R.string.this_week), style = Hg.type.titleLarge, color = c.text)
             }
-            HgIconButton(HgIcons.Settings, stringResource(R.string.settings), onSettings)
+            HgIconButton(HgIcons.Settings, stringResource(R.string.settings), onSettings, size = 46.dp)
         }
         if (targetMs > 0) {
-            Gap(18.dp)
-            val tick = progress.sumOf { p -> (p.pace.tickFraction() ?: 1f).toDouble() * p.target.targetMs }.toFloat() / targetMs
-            WeekStrata(
-                parts = progress.map { GoalPalette.color(it.goal.colorIndex) to minOf(it.doneMs, it.target.targetMs).toFloat() / targetMs },
-                tick = tick,
+            Gap(20.dp)
+            WeekHero(progress, targetMs, running)
+        }
+    }
+}
+
+/** The week at a glance: a glowing hourglass, the hours done, and the week as layers of sand. */
+@Composable
+private fun WeekHero(progress: List<GoalProgress>, targetMs: Long, running: Boolean) {
+    val c = Hg.colors
+    val doneMs = progress.sumOf { minOf(it.doneMs, it.target.targetMs) }
+    HgCard(grain = true, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glass(
+                left = 1f - doneMs.toFloat() / targetMs,
+                color = c.accent,
+                state = GlassState.RUNNING,
+                modifier = Modifier.width(60.dp),
+                showLock = false,
+                flowing = running,
             )
-            Gap(12.dp)
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(formatDuration(progress.sumOf { it.doneMs }), style = Hg.type.titleMedium, color = c.text)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    stringResource(R.string.header_done_of, formatDuration(targetMs)),
-                    style = Hg.type.bodyMedium,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-            if (doneMs >= targetMs) {
-                Gap(4.dp)
-                Text(stringResource(R.string.every_goal_done_week), style = Hg.type.bodySmall, color = c.good)
+            Spacer(Modifier.width(22.dp))
+            Column(Modifier.weight(1f)) {
+                Text(formatDuration(progress.sumOf { it.doneMs }), style = Hg.type.displayLarge, color = c.text, maxLines = 1)
+                Gap(2.dp)
+                Text(stringResource(R.string.header_done_of, formatDuration(targetMs)), style = Hg.type.bodyMedium, color = c.textSecondary)
             }
         }
+        Gap(22.dp)
+        val tick = progress.sumOf { p -> (p.pace.tickFraction() ?: 1f).toDouble() * p.target.targetMs }.toFloat() / targetMs
+        WeekStrata(
+            parts = progress.map { GoalPalette.color(it.goal.colorIndex) to minOf(it.doneMs, it.target.targetMs).toFloat() / targetMs },
+            tick = tick.takeIf { doneMs < targetMs },
+        )
+        if (doneMs >= targetMs) {
+            Gap(12.dp)
+            Text(stringResource(R.string.every_goal_done_week), style = Hg.type.bodySmall, color = c.good)
+        } else {
+            TickLabel(stringResource(R.string.today_mark), tick)
+        }
+    }
+}
+
+/** A small label centered under a bar's tick (kept inside the bar's width). */
+@Composable
+private fun TickLabel(text: String, at: Float) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Layout(
+        content = { Text(text, style = Hg.type.bodySmall, color = Hg.colors.textSecondary, maxLines = 1) },
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    ) { measurables, constraints ->
+        val label = measurables.first().measure(constraints.copy(minWidth = 0))
+        val width = constraints.maxWidth
+        val center = (if (rtl) 1 - at else at) * width
+        val x = (center - label.width / 2f).roundToInt().coerceIn(0, (width - label.width).coerceAtLeast(0))
+        // x is already measured from the left edge in either direction.
+        layout(width, label.height) { label.place(x, 0) }
     }
 }
 
@@ -306,7 +344,7 @@ private fun WeekStrata(parts: List<Pair<Color, Float>>, tick: Float?) {
     Canvas(
         Modifier
             .fillMaxWidth()
-            .height(14.dp)
+            .height(12.dp)
             .semantics { contentDescription = description },
     ) {
         val h = size.height
@@ -331,6 +369,7 @@ private fun WeekStrata(parts: List<Pair<Color, Float>>, tick: Float?) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, onEdit: () -> Unit, onLog: () -> Unit) {
     val c = Hg.colors
@@ -339,68 +378,79 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
     val targetMs = p.target.targetMs
     val reached = p.pace.status == PaceStatus.REACHED
     var menu by remember { mutableStateOf(false) }
-    HgCard(onClick = onEdit) {
+    HgCard(onClick = onEdit, padding = PaddingValues(start = 18.dp, end = 16.dp, top = 18.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GoalTile(goal.emoji, goal.name, color)
-            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Gap(4.dp)
-                PaceLine(p.pace)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GoalTile(goal.emoji, goal.name, color, size = 46.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(goal.name, style = Hg.type.titleSmall, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Gap(3.dp)
+                        PaceLine(p.pace)
+                    }
+                }
+                Gap(12.dp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // "left of 20h" sits beside the number, or under it as a whole when the number is wide.
+                    FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        itemVerticalAlignment = Alignment.Bottom,
+                    ) {
+                        Text(
+                            if (reached) formatDuration(p.doneMs) else formatDuration(p.pace.remainingMs),
+                            style = Hg.type.titleMedium,
+                            color = c.text,
+                            maxLines = 1,
+                        )
+                        Text(
+                            if (reached) stringResource(R.string.done_of_target, formatDuration(targetMs)) else stringResource(R.string.left_of_target, formatDuration(targetMs)),
+                            style = Hg.type.bodyMedium,
+                            color = c.textSecondary,
+                            modifier = Modifier.padding(bottom = 3.dp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Box {
+                        HgIconButton(HgIcons.More, stringResource(R.string.more_for, goal.name), { menu = true }, style = IconButtonStyle.Plain, size = 34.dp, tint = c.textTertiary)
+                        DropdownMenu(
+                            expanded = menu,
+                            onDismissRequest = { menu = false },
+                            containerColor = c.raised,
+                            shape = RoundedCornerShape(18.dp),
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.edit_goal), style = Hg.type.bodyLarge) },
+                                leadingIcon = { Icon(HgIcons.Pen, null, Modifier.size(18.dp)) },
+                                onClick = { menu = false; onEdit() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.add_time_by_hand), style = Hg.type.bodyLarge) },
+                                leadingIcon = { Icon(HgIcons.Clock, null, Modifier.size(18.dp)) },
+                                onClick = { menu = false; onLog() },
+                            )
+                        }
+                    }
+                }
             }
-            Spacer(Modifier.width(10.dp))
-            HgButton(
-                if (reached) stringResource(R.string.again) else stringResource(R.string.start),
+            Spacer(Modifier.width(8.dp))
+            GoalVessel(p.doneMs.toFloat() / targetMs, color)
+            Spacer(Modifier.width(14.dp))
+            HgIconButton(
+                HgIcons.Play,
+                stringResource(R.string.start_x, goal.name),
                 onClick = onStart,
-                style = ButtonStyle.Goal,
-                size = ButtonSize.M,
-                icon = HgIcons.Play,
+                style = IconButtonStyle.Goal,
+                size = 52.dp,
+                iconSize = 24.dp,
                 goalColor = color,
                 enabled = canStart,
             )
         }
-        Gap(18.dp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
-                Text(
-                    if (reached) formatDuration(p.doneMs) else formatDuration(p.pace.remainingMs),
-                    style = Hg.type.titleMedium,
-                    color = c.text,
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (reached) stringResource(R.string.done_of_target, formatDuration(targetMs)) else stringResource(R.string.left_of_target, formatDuration(targetMs)),
-                    style = Hg.type.bodyMedium,
-                    color = c.textSecondary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                    maxLines = 1,
-                )
-            }
-            Box {
-                HgIconButton(HgIcons.More, stringResource(R.string.more_for, goal.name), { menu = true }, style = IconButtonStyle.Plain, size = 36.dp, tint = c.textSecondary)
-                DropdownMenu(
-                    expanded = menu,
-                    onDismissRequest = { menu = false },
-                    containerColor = c.raised,
-                    shape = RoundedCornerShape(18.dp),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.edit_goal), style = Hg.type.bodyLarge) },
-                        leadingIcon = { Icon(HgIcons.Pen, null, Modifier.size(18.dp)) },
-                        onClick = { menu = false; onEdit() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.add_time_by_hand), style = Hg.type.bodyLarge) },
-                        leadingIcon = { Icon(HgIcons.Clock, null, Modifier.size(18.dp)) },
-                        onClick = { menu = false; onLog() },
-                    )
-                }
-            }
-        }
-        Gap(10.dp)
-        SandBar(p.doneMs.toFloat() / targetMs, color, tick = p.pace.tickFraction())
         p.lastNote?.next?.takeIf { it.isNotBlank() }?.let { next ->
-            Gap(14.dp)
+            Gap(12.dp)
             Row(verticalAlignment = Alignment.Top) {
                 Icon(HgIcons.Pen, null, Modifier.padding(top = 1.dp).size(14.dp), tint = c.textTertiary)
                 Spacer(Modifier.width(8.dp))
@@ -423,11 +473,7 @@ private fun PaceLine(pace: Pace) {
         pace.status == PaceStatus.AHEAD -> stringResource(R.string.pace_ahead) to c.good
         else -> stringResource(R.string.pace_on_track, formatDurationRoundedUp(pace.perDayMs)) to c.textSecondary
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(6.dp).background(color, CircleShape))
-        Spacer(Modifier.width(6.dp))
-        Text(text, style = Hg.type.bodySmall, color = color, maxLines = 2)
-    }
+    Text(text, style = Hg.type.bodyMedium, color = color, maxLines = 2)
 }
 
 /** How full the hourglass is: the session's time when it has a length, otherwise the week's. */
@@ -673,43 +719,43 @@ private fun TodayPlanCard(plan: WeekPlan, today: PlanDay, onOpen: () -> Unit) {
         today.isOver -> stringResource(R.string.planned_only_free, formatDuration(today.plannedMs), formatDuration(today.freeMs)) to c.warn
         else -> stringResource(R.string.planned_of_free, formatDuration(today.plannedMs), formatDuration(today.freeMs)) to c.text
     }
-    HgCard(onClick = onOpen, padding = PaddingValues(16.dp)) {
+    HgCard(onClick = onOpen, padding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(HgIcons.Event, tint = c.accent)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.todays_plan), style = Hg.type.bodySmall, color = c.textSecondary)
-                Text(headline, style = Hg.type.labelLarge, color = color)
-            }
-            Icon(HgIcons.ChevronRight, null, Modifier.size(20.dp), tint = c.textTertiary)
+            Icon(HgIcons.Event, null, Modifier.size(20.dp), tint = c.text)
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.todays_plan), style = Hg.type.titleSmall, color = c.text, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.your_hours) + " ›", style = Hg.type.labelMedium, color = c.accent)
         }
+        Gap(4.dp)
+        Text(headline, style = Hg.type.bodySmall, color = if (color == c.text) c.textSecondary else color)
         items.forEach { item ->
             Gap(14.dp)
             val goalColor = GoalPalette.color(item.goal.colorIndex)
             val done = item.ms > 0 && item.doneMs >= item.ms
             Row(verticalAlignment = Alignment.CenterVertically) {
-                GoalDot(goalColor, size = 8.dp)
-                Spacer(Modifier.width(10.dp))
+                GoalDot(goalColor, size = 10.dp)
+                Spacer(Modifier.width(12.dp))
                 Text(
                     item.goal.name,
-                    style = Hg.type.bodyMedium,
+                    style = Hg.type.bodyLarge,
                     color = c.text,
                     modifier = Modifier.weight(1f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     if (item.ms == 0L) stringResource(R.string.x_done, formatDuration(item.doneMs)) else stringResource(R.string.x_of_y, formatDuration(item.doneMs), formatDuration(item.ms)),
-                    style = Hg.type.bodyMedium,
-                    color = if (done) c.good else c.textSecondary,
+                    style = Hg.type.labelMedium,
+                    color = if (done) c.good else c.text,
                 )
                 if (done) {
                     Spacer(Modifier.width(4.dp))
                     Icon(HgIcons.Check, stringResource(R.string.done_cd), Modifier.size(14.dp), tint = c.good)
                 }
+                Spacer(Modifier.width(12.dp))
+                SandBar(if (item.ms == 0L) 1f else item.doneMs.toFloat() / item.ms, goalColor, height = 6.dp, modifier = Modifier.width(56.dp))
             }
-            Gap(8.dp)
-            SandBar(if (item.ms == 0L) 1f else item.doneMs.toFloat() / item.ms, goalColor, height = 6.dp)
         }
     }
 }

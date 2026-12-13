@@ -245,7 +245,7 @@ class UiFlowTest {
         Graph.repo.update { it.copy(goals = listOf(goal(appMode = AppMode.BLOCK))) }
         grantAppBlocking()
         open()
-        tap("Start")
+        tapIcon("Start Spanish")
         tap("15m")
         tap("Lock until the time is up")
         compose.onNodeWithText("No pausing or stopping before", substring = true).assertExists()

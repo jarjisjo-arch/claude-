@@ -133,7 +133,7 @@ fun StartSessionSheet(
             }
 
             Gap(24.dp)
-            Text(stringResource(R.string.how_long_q), style = Hg.type.titleSmall, color = c.text)
+            Text(stringResource(R.string.how_long_q).uppercase(), style = Hg.type.overline, color = c.textSecondary)
             Gap(14.dp)
             if (noLimit) {
                 HgCard(color = c.raised, border = null, shape = RoundedCornerShape(24.dp), padding = PaddingValues(18.dp)) {
@@ -182,15 +182,12 @@ fun StartSessionSheet(
                 )
             }
             if (canLock) {
-                Gap(20.dp)
-                FocusStatus(goal.focus, perms, running = true, onSetup = onSetup, centered = false)
+                Gap(26.dp)
+                Text(stringResource(R.string.while_you_focus).uppercase(), style = Hg.type.overline, color = c.textSecondary)
                 Gap(12.dp)
-                HgCard(
-                    color = if (locked) c.accent.copy(alpha = if (c.isDark) 0.12f else 0.10f) else c.raised,
-                    border = if (locked) c.accent.copy(alpha = 0.35f) else null,
-                    shape = RoundedCornerShape(22.dp),
-                    padding = PaddingValues(0.dp),
-                ) {
+                FocusStatus(goal.focus, perms, running = true, onSetup = onSetup, centered = false)
+                Gap(6.dp)
+                Column {
                     SwitchRow(
                         title = stringResource(R.string.lock_until_time_up),
                         subtitle = if (locked) {
@@ -199,11 +196,11 @@ fun StartSessionSheet(
                             stringResource(R.string.no_pausing_early)
                         },
                         checked = locked,
-                        icon = HgIcons.Lock,
                         onChange = { on ->
                             locked = on
                             if (on) noLimit = false
                         },
+                        padding = PaddingValues(vertical = 12.dp),
                     )
                 }
             }

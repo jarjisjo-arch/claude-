@@ -5,10 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -55,7 +53,6 @@ import app.hourglass.logic.formatNumber
 import app.hourglass.logic.groupTasks
 import app.hourglass.logic.toDate
 import app.hourglass.ui.theme.Hg
-import app.hourglass.ui.theme.OnGoalColor
 import java.time.ZoneId
 
 private const val TAB_WEEK = 0
@@ -91,7 +88,7 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, sta
     val canvas = Hg.colors.canvas
 
     Box(Modifier.fillMaxSize().background(canvas)) {
-        CompositionLocalProvider(LocalBottomInset provides 92.dp) {
+        CompositionLocalProvider(LocalBottomInset provides 96.dp) {
             Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { shown ->
                 tabs.SaveableStateProvider(shown) {
                     when (shown) {
@@ -116,7 +113,7 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, sta
                 .fillMaxWidth()
                 .background(Brush.verticalGradient(listOf(Color.Transparent, canvas.copy(alpha = 0.94f), canvas)))
                 .navigationBarsPadding()
-                .height(84.dp),
+                .height(96.dp),
         )
         NavDock(
             selected = tab,
@@ -127,68 +124,75 @@ fun MainTabs(data: AppData, now: Long, nav: Nav, openTasksRequests: Int = 0, sta
     }
 }
 
-/** Floating at the bottom: the open tab grows into a filled pill. */
+/** Floating at the bottom: the three tabs, the open one in a sand-gold pill. */
 @Composable
 private fun NavDock(selected: Int, onSelect: (Int) -> Unit, tasksBadge: Int, modifier: Modifier = Modifier) {
     val c = Hg.colors
     Row(
         modifier
-            .shadow(20.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black.copy(alpha = 0.6f))
+            .padding(horizontal = 20.dp)
+            .fillMaxWidth()
+            .shadow(24.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black.copy(alpha = 0.7f))
             .clip(CircleShape)
-            .background(c.raised)
+            .background(c.surface)
             .border(1.dp, c.hairline, CircleShape)
             .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockItem(stringResource(R.string.tab_week), HgIcons.Hourglass, selected == TAB_WEEK) { onSelect(TAB_WEEK) }
-        DockItem(stringResource(R.string.tasks), HgIcons.Checklist, selected == TAB_TASKS, badge = tasksBadge) { onSelect(TAB_TASKS) }
-        DockItem(stringResource(R.string.tab_review), HgIcons.Chart, selected == TAB_REVIEW) { onSelect(TAB_REVIEW) }
+        DockItem(stringResource(R.string.tab_week), HgIcons.Hourglass, selected == TAB_WEEK, Modifier.weight(1f)) { onSelect(TAB_WEEK) }
+        DockItem(stringResource(R.string.tasks), HgIcons.Checklist, selected == TAB_TASKS, Modifier.weight(1f), badge = tasksBadge) { onSelect(TAB_TASKS) }
+        DockItem(stringResource(R.string.tab_review), HgIcons.Chart, selected == TAB_REVIEW, Modifier.weight(1f)) { onSelect(TAB_REVIEW) }
     }
 }
 
 @Composable
-private fun DockItem(label: String, icon: ImageVector, selected: Boolean, badge: Int = 0, onClick: () -> Unit) {
+private fun DockItem(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, badge: Int = 0, onClick: () -> Unit) {
     val c = Hg.colors
     val background by animateColorAsState(if (selected) c.primary else Color.Transparent, label = "dock")
     val content by animateColorAsState(if (selected) c.onPrimary else c.textSecondary, label = "dock text")
-    Row(
-        Modifier
-            .height(50.dp)
+    Box(
+        modifier
+            .height(60.dp)
             .clip(CircleShape)
-            .background(background)
-            .selectable(selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = if (selected) 18.dp else 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .selectable(selected, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box {
-            Icon(icon, null, Modifier.size(20.dp), tint = content)
-            if (badge > 0) {
-                val badgeText = pluralStringResource(R.plurals.n_due_today, badge, badge)
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 9.dp, y = (-7).dp)
-                        .clearAndSetSemantics { contentDescription = badgeText }
-                        .heightIn(min = 17.dp)
-                        .widthIn(min = 17.dp)
-                        // On the filled pill, the badge flips to the pill's text color so it stays readable.
-                        .background(if (selected) c.onPrimary else c.warn, CircleShape)
-                        .border(2.dp, if (selected) c.primary else c.raised, CircleShape)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        formatNumber(badge.toLong()),
-                        color = if (selected) c.primary else OnGoalColor,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = Hg.type.bodySmall,
-                    )
+        Column(
+            Modifier
+                .clip(CircleShape)
+                .background(background)
+                .padding(horizontal = 20.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box {
+                Icon(icon, null, Modifier.size(22.dp), tint = content)
+                if (badge > 0) {
+                    val badgeText = pluralStringResource(R.plurals.n_due_today, badge, badge)
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 10.dp, y = (-7).dp)
+                            .clearAndSetSemantics { contentDescription = badgeText }
+                            .heightIn(min = 17.dp)
+                            .widthIn(min = 17.dp)
+                            // On the filled pill, the badge flips to the pill's text color so it stays readable.
+                            .background(if (selected) c.onPrimary else c.primary, CircleShape)
+                            .border(2.dp, if (selected) c.primary else c.surface, CircleShape)
+                            .padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            formatNumber(badge.toLong()),
+                            color = if (selected) c.primary else c.onPrimary,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = Hg.type.bodySmall,
+                        )
+                    }
                 }
             }
+            Gap(2.dp)
+            Text(label, style = Hg.type.labelMedium.copy(fontSize = 12.sp, lineHeight = 15.sp), color = content, maxLines = 1)
         }
-        Spacer(Modifier.width(8.dp))
-        Text(label, style = Hg.type.labelMedium, color = content)
     }
 }

@@ -48,11 +48,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -78,9 +81,9 @@ import app.hourglass.R
 import app.hourglass.ui.theme.Hg
 import app.hourglass.ui.theme.OnGoalColor
 
-// The parts every screen is built from, as designed in the Figma file's Components page.
+// The parts every screen is built from, in the "Dune Night" style designed in Google Stitch.
 
-enum class ButtonStyle { Primary, Secondary, Outline, Ghost, Goal, Danger }
+enum class ButtonStyle { Primary, Secondary, Outline, Dashed, Ghost, Goal, Danger }
 
 enum class ButtonSize(val height: Dp, val padding: Dp, val icon: Dp) {
     L(56.dp, 24.dp, 22.dp),
@@ -133,6 +136,7 @@ fun HgButton(
             .clip(CircleShape)
             .background(background)
             .then(if (style == ButtonStyle.Outline) Modifier.border(1.dp, c.hairlineStrong, CircleShape) else Modifier)
+            .then(if (style == ButtonStyle.Dashed) Modifier.dashedOutline(c.textTertiary) else Modifier)
             .clickable(interaction, ripple(color = content), enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = size.padding, vertical = 6.dp),
         horizontalArrangement = Arrangement.Center,
@@ -236,10 +240,7 @@ fun HgChip(
 fun HgSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     val c = Hg.colors
     val track by animateColorAsState(if (checked) c.primary else c.track, label = "track")
-    val thumb by animateColorAsState(
-        if (checked) c.onPrimary else if (c.isDark) c.textTertiary else c.surface,
-        label = "thumb",
-    )
+    val thumb by animateColorAsState(if (checked) c.onPrimary else c.textSecondary, label = "thumb")
     val x by animateDpAsState(if (checked) 22.dp else 4.dp, label = "thumb x")
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Box(
@@ -261,6 +262,37 @@ fun HgSwitch(checked: Boolean, modifier: Modifier = Modifier) {
 }
 
 enum class PillTone { Good, Warn, Sand, Muted, Danger }
+
+/** A dashed pill outline, for "add" buttons. */
+fun Modifier.dashedOutline(color: Color): Modifier = drawBehind {
+    val stroke = 1.2.dp.toPx()
+    val inset = stroke / 2
+    drawRoundRect(
+        color,
+        topLeft = Offset(inset, inset),
+        size = Size(size.width - stroke, size.height - stroke),
+        cornerRadius = CornerRadius(size.height / 2, size.height / 2),
+        style = Stroke(width = stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))),
+    )
+}
+
+/** Tiny scattered grains of sand-gold, behind the hero cards. */
+fun Modifier.sandGrain(color: Color, spacing: Dp = 14.dp): Modifier = drawBehind {
+    val step = spacing.toPx()
+    val r = 0.9.dp.toPx()
+    val dot = color.copy(alpha = 0.14f)
+    var y = step / 2
+    var row = 0
+    while (y < size.height) {
+        var x = if (row % 2 == 0) step / 2 else step
+        while (x < size.width) {
+            drawCircle(dot, r, Offset(x, y))
+            x += step
+        }
+        y += step
+        row++
+    }
+}
 
 /** A small rounded label: "On track", "Locked", "✓ Ready". */
 @Composable
@@ -371,18 +403,21 @@ fun HgCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     color: Color = Hg.colors.surface,
-    shape: Shape = RoundedCornerShape(28.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     padding: PaddingValues = PaddingValues(18.dp),
     border: Color? = Hg.colors.hairline,
+    grain: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    val grainColor = Hg.colors.accent
     Column(
         modifier
             .then(if (onClick != null) Modifier.pressable(interaction, true) else Modifier)
             .fillMaxWidth()
             .clip(shape)
             .background(color)
+            .then(if (grain) Modifier.sandGrain(grainColor) else Modifier)
             .then(if (border != null) Modifier.border(1.dp, border, shape) else Modifier)
             .then(if (onClick != null) Modifier.clickable(interaction, ripple(), onClick = onClick) else Modifier)
             .padding(padding),
@@ -604,7 +639,7 @@ fun GoalTile(emoji: String, name: String, color: Color, modifier: Modifier = Mod
         modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.33f))
-            .background(color.copy(alpha = if (c.isDark) 0.18f else 0.24f)),
+            .background(color.copy(alpha = 0.16f)),
         contentAlignment = Alignment.Center,
     ) {
         if (emoji.isNotBlank()) {

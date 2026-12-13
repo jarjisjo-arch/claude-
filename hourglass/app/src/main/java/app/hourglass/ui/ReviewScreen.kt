@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.hourglass.R
 import app.hourglass.data.AppData
 import app.hourglass.data.Goal
@@ -315,7 +316,7 @@ private fun SummaryCard(review: Review, week: Week, today: LocalDate) {
     }
     val daysSoFar = week.days.count { !it.isAfter(today) }.coerceAtLeast(1)
     val activeDays = review.days.count { it.totalMs > 0 }
-    HgCard(padding = PaddingValues(20.dp)) {
+    HgCard(grain = true, padding = PaddingValues(20.dp)) {
         Text(stringResource(R.string.focus_time_caps), style = Hg.type.overline, color = c.accent)
         Gap(8.dp)
         Text(formatDuration(review.totalMs), style = Hg.type.displayLarge, color = c.text)
@@ -343,7 +344,7 @@ private fun StatTile(value: String, label: String, modifier: Modifier = Modifier
             .padding(horizontal = 12.dp, vertical = 12.dp)
             .semantics(mergeDescendants = true) {},
     ) {
-        Text(value, style = Hg.type.titleSmall, color = c.text, maxLines = 1)
+        Text(value, style = Hg.type.titleMedium.copy(fontSize = 22.sp, lineHeight = 28.sp), color = c.text, maxLines = 1)
         Gap(2.dp)
         Text(label, style = Hg.type.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -402,8 +403,9 @@ private fun DailyChart(days: List<DayBar>, today: LocalDate) {
                 drawLine(c.hairline, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
             }
             val slot = size.width / 7
-            val barWidth = minOf(slot * 0.56f, 28.dp.toPx())
-            val radius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+            val barWidth = minOf(slot * 0.62f, 34.dp.toPx())
+            // Round tops, like small dunes of sand.
+            val radius = CornerRadius(barWidth / 2, barWidth / 2)
             days.forEachIndexed { i, day ->
                 val column = if (rtl) 6 - i else i
                 val x = column * slot + (slot - barWidth) / 2

@@ -66,10 +66,10 @@ class BlockOverlayTest {
             service.get().showOverlay(INSTAGRAM)
             compose.waitForIdle()
             assertEquals(1, overlays.size)
-            compose.onNodeWithText("Instagram is blocked").assertExists()
+            compose.onNodeWithText("Instagram can wait").assertExists()
             compose.onNodeWithText("Go to home screen").assertExists()
-            compose.onNodeWithText("Open Hourglass").assertExists()
-            Screenshots.save(compose, "31-block-overlay", compose.onNodeWithText("Instagram is blocked"))
+            compose.onNodeWithText("Back to Spanish").assertExists()
+            Screenshots.save(compose, "31-block-overlay", compose.onNodeWithText("Instagram can wait"))
 
             val overlay = overlays.single()
             overlay.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))

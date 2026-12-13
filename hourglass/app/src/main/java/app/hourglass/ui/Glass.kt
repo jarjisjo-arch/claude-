@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import app.hourglass.ui.theme.Hg
 import kotlin.math.min
@@ -38,9 +40,10 @@ import kotlin.random.Random
 enum class GlassState { RUNNING, PAUSED, LOCKED }
 
 /**
- * The hourglass: the app's signature. [left] is how much sand is still in the top bulb (0 to 1);
- * the rest lies in the bottom one. While it runs, a thin stream falls through the waist. Locked
- * sessions get sand-colored caps and a lock at the waist.
+ * The hourglass: the app's signature, glowing softly in its sand's color. [left] is how much sand
+ * is still in the top bulb (0 to 1); the rest lies in the bottom one. While it runs, a thin stream
+ * falls through the waist ([flowing] turns that off for a glass that only shows how full it is).
+ * Locked sessions get sand-colored caps and a lock at the waist.
  */
 @Composable
 fun Glass(
@@ -49,13 +52,14 @@ fun Glass(
     state: GlassState,
     modifier: Modifier = Modifier,
     showLock: Boolean = state == GlassState.LOCKED,
+    flowing: Boolean = true,
 ) {
     val colors = Hg.colors
     // The moving values are only read while drawing, so a running glass is redrawn each frame
     // without being rebuilt.
     val sand = animateFloatAsState(left.coerceIn(0f, 1f), tween(900), label = "sand")
-    val flowing = state != GlassState.PAUSED && left > 0.002f && left < 0.998f
-    val fall = if (flowing) {
+    val streaming = flowing && state != GlassState.PAUSED && left > 0.002f && left < 0.998f
+    val fall = if (streaming) {
         val transition = rememberInfiniteTransition(label = "stream")
         transition.animateFloat(0f, 20f, infiniteRepeatable(tween(700, easing = LinearEasing)), label = "fall")
     } else {
@@ -71,24 +75,32 @@ fun Glass(
             // Lines keep a readable width when the glass is drawn small.
             val line = maxOf(2f * s, 1.2.dp.toPx()) / s
             val locked = state == GlassState.LOCKED
+            // A warm halo behind the glass.
             drawCircle(
                 Brush.radialGradient(
-                    listOf(color.copy(alpha = if (state == GlassState.PAUSED) 0.10f else if (colors.isDark) 0.28f else 0.22f), Color.Transparent),
+                    listOf(color.copy(alpha = if (state == GlassState.PAUSED) 0.10f else 0.26f), color.copy(alpha = 0.06f), Color.Transparent),
                     center = Offset(GlassShape.CX * s, GlassShape.WAIST * s),
-                    radius = 140f * s,
+                    radius = 170f * s,
                 ),
-                radius = 140f * s,
+                radius = 170f * s,
                 center = Offset(GlassShape.CX * s, GlassShape.WAIST * s),
             )
+            // Sand lit from above: paler at the top, deeper at the bottom.
+            val sandBrush = Brush.verticalGradient(
+                listOf(lerp(color, Color.White, 0.30f), color, lerp(color, Color.Black, 0.12f)),
+                // Drawn inside the glass's own 200 × 300 coordinates.
+                startY = GlassShape.TOP,
+                endY = GlassShape.BOT,
+            )
             withTransform({ scale(s, s, pivot = Offset.Zero) }) {
-                drawPath(outline, colors.text.copy(alpha = if (colors.isDark) 0.035f else 0.045f))
-                GlassShape.topSand(shown)?.let { drawPath(it, color) }
+                drawPath(outline, colors.text.copy(alpha = 0.04f))
+                GlassShape.topSand(shown)?.let { drawPath(it, sandBrush) }
                 val bottom = GlassShape.bottomSand(1f - shown)
                 var peak = GlassShape.BOT - 3f
                 if (bottom != null) {
-                    drawPath(bottom.first, color)
+                    drawPath(bottom.first, sandBrush)
                     peak = bottom.second
-                    val grain = if (colors.isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.12f)
+                    val grain = Color.White.copy(alpha = 0.30f)
                     grains.forEach { (fx, fy, r) ->
                         val gy = peak + 10f + fy * (GlassShape.BOT - peak - 18f)
                         if (gy > peak + 6f) {
@@ -97,7 +109,7 @@ fun Glass(
                         }
                     }
                 }
-                if (flowing) {
+                if (streaming) {
                     drawLine(
                         color.copy(alpha = 0.9f),
                         Offset(GlassShape.CX, GlassShape.WAIST - 4f),
@@ -107,16 +119,32 @@ fun Glass(
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(7f, 3f), -phase),
                     )
                 }
-                drawHighlights(colors.isDark)
+                drawHighlights()
                 drawPath(
                     outline,
                     if (locked) colors.accent.copy(alpha = 0.75f) else colors.glass,
                     style = Stroke(width = line),
                 )
-                val cap = if (locked) colors.accent else colors.text.copy(alpha = 0.88f)
+                // Dark caps with a thin light rim (sand-colored when locked).
                 val capSize = Size(2 * GlassShape.BW + 16f, 12f)
-                drawRoundRect(cap, Offset(GlassShape.CX - GlassShape.BW - 8f, GlassShape.TOP - 12f), capSize, CornerRadius(6f))
-                drawRoundRect(cap, Offset(GlassShape.CX - GlassShape.BW - 8f, GlassShape.BOT), capSize, CornerRadius(6f))
+                listOf(GlassShape.TOP - 12f, GlassShape.BOT).forEach { y ->
+                    val at = Offset(GlassShape.CX - GlassShape.BW - 8f, y)
+                    drawRoundRect(if (locked) colors.accent else colors.raised, at, capSize, CornerRadius(6f))
+                    drawRoundRect(
+                        if (locked) colors.accent else colors.text.copy(alpha = 0.55f),
+                        at,
+                        capSize,
+                        CornerRadius(6f),
+                        style = Stroke(width = maxOf(1.5f, line * 0.75f)),
+                    )
+                }
+                // A few glowing grains in the air.
+                if (state != GlassState.PAUSED) {
+                    listOf(Offset(40f, 52f) to 2.4f, Offset(166f, 96f) to 3f, Offset(154f, 214f) to 2.2f).forEach { (at, r) ->
+                        drawCircle(color.copy(alpha = 0.35f), r * 2.2f, at)
+                        drawCircle(lerp(color, Color.White, 0.4f), r, at)
+                    }
+                }
             }
         }
         if (showLock) {
@@ -128,7 +156,45 @@ fun Glass(
     }
 }
 
-private fun DrawScope.drawHighlights(dark: Boolean) {
+/**
+ * A goal's small hourglass: a slim glass in the goal's color whose bottom bulb fills with sand as
+ * the week's hours get done ([done], 0 to 1).
+ */
+@Composable
+fun GoalVessel(done: Float, color: Color, modifier: Modifier = Modifier) {
+    val shown = animateFloatAsState(done.coerceIn(0f, 1f), tween(900), label = "vessel")
+    Canvas(modifier.size(18.dp, 50.dp)) {
+        val w = size.width
+        val h = size.height
+        val cap = 2.dp.toPx()
+        val neck = w * 0.09f
+        val waist = h / 2
+        val top = cap + 1.dp.toPx()
+        val bot = h - cap - 1.dp.toPx()
+        val glass = Path().apply {
+            moveTo(w * 0.08f, top)
+            lineTo(w * 0.92f, top)
+            cubicTo(w * 0.92f, top + (waist - top) * 0.55f, w / 2 + neck, waist - (waist - top) * 0.2f, w / 2 + neck, waist)
+            cubicTo(w / 2 + neck, waist + (bot - waist) * 0.2f, w * 0.92f, bot - (bot - waist) * 0.55f, w * 0.92f, bot)
+            lineTo(w * 0.08f, bot)
+            cubicTo(w * 0.08f, bot - (bot - waist) * 0.55f, w / 2 - neck, waist + (bot - waist) * 0.2f, w / 2 - neck, waist)
+            cubicTo(w / 2 - neck, waist - (waist - top) * 0.2f, w * 0.08f, top + (waist - top) * 0.55f, w * 0.08f, top)
+            close()
+        }
+        val level = shown.value
+        if (level > 0.01f) {
+            val sandTop = bot - (bot - waist) * level
+            clipPath(glass) {
+                drawRect(color, Offset(0f, sandTop), Size(w, bot - sandTop))
+            }
+        }
+        drawPath(glass, color.copy(alpha = 0.55f), style = Stroke(width = 1.4.dp.toPx()))
+        drawRoundRect(color.copy(alpha = 0.7f), Offset(0f, 0f), Size(w, cap), CornerRadius(cap / 2))
+        drawRoundRect(color.copy(alpha = 0.7f), Offset(0f, h - cap), Size(w, cap), CornerRadius(cap / 2))
+    }
+}
+
+private fun DrawScope.drawHighlights() {
     val a = Path().apply {
         moveTo(42f, 40f)
         cubicTo(40f, 82f, 60f, 98f, 78f, 120f)
@@ -137,8 +203,8 @@ private fun DrawScope.drawHighlights(dark: Boolean) {
         moveTo(76f, 184f)
         cubicTo(56f, 206f, 38f, 216f, 42f, 260f)
     }
-    drawPath(a, Color.White.copy(alpha = if (dark) 0.22f else 0.75f), style = Stroke(3f, cap = StrokeCap.Round))
-    drawPath(b, Color.White.copy(alpha = if (dark) 0.14f else 0.55f), style = Stroke(3f, cap = StrokeCap.Round))
+    drawPath(a, Color.White.copy(alpha = 0.24f), style = Stroke(3f, cap = StrokeCap.Round))
+    drawPath(b, Color.White.copy(alpha = 0.15f), style = Stroke(3f, cap = StrokeCap.Round))
 }
 
 /** The glass's shape in a 200 × 300 box, as in the Figma component. */
