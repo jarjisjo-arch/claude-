@@ -7,18 +7,18 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,8 +35,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.hourglass.R
 import app.hourglass.data.ActiveSession
 import app.hourglass.data.AppData
@@ -91,29 +93,41 @@ fun SessionScreen(data: AppData, now: Long, nav: Nav) {
             }
             Gap(6.dp)
             GoalChip(goal.emoji, goal.name, color)
-            Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 18.dp), contentAlignment = Alignment.Center) {
-                Glass(
-                    left = glassLeft(active, now, progress),
-                    color = color,
-                    state = glassState(active, now),
-                    modifier = Modifier.heightIn(max = 320.dp).fillMaxHeight(),
-                )
+            // The ring of time: the arc is what's left of the goal's week, the big number in it the same.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                val ring = minOf(maxWidth, maxHeight, 330.dp)
+                val reached = remaining <= 0
+                TimeRing(
+                    left = if (reached) 1f else ringLeft(progress),
+                    color = if (reached) c.good else color,
+                    modifier = Modifier.size(ring),
+                    state = ringState(active, now),
+                    stroke = 12.dp,
+                ) {
+                    Column(Modifier.widthIn(max = ring * 0.74f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (locked) {
+                            Icon(HgIcons.Lock, null, Modifier.size(22.dp), tint = c.accent)
+                            Gap(8.dp)
+                        }
+                        FixedDigits(
+                            if (remaining > 0) formatClock(remaining, roundUp = true) else "+" + formatClock(-remaining),
+                            style = Hg.type.hero.copy(fontSize = (ring.value * 0.15f).sp, lineHeight = (ring.value * 0.18f).sp),
+                            color = c.text,
+                        )
+                        Gap(4.dp)
+                        Text(
+                            if (remaining > 0) {
+                                stringResource(R.string.left_of_your_week, formatDuration(progress.target.targetMs))
+                            } else {
+                                stringResource(R.string.extra_this_week)
+                            },
+                            style = Hg.type.bodyMedium,
+                            color = c.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
             }
-            FixedDigits(
-                if (remaining > 0) formatClock(remaining, roundUp = true) else "+" + formatClock(-remaining),
-                style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.9f),
-                color = c.text,
-            )
-            Text(
-                if (remaining > 0) {
-                    stringResource(R.string.left_of_your_week, formatDuration(progress.target.targetMs))
-                } else {
-                    stringResource(R.string.extra_this_week)
-                },
-                style = Hg.type.bodyLarge,
-                color = c.textSecondary,
-            )
-            Gap(18.dp)
             SessionCard(active, now, color)
             Gap(16.dp)
             FocusStatus(active.focus(goal), perms, running = active.isRunning, onSetup = { nav.focusSetup() })

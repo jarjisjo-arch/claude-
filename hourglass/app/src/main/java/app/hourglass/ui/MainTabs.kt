@@ -139,7 +139,7 @@ private fun NavDock(selected: Int, onSelect: (Int) -> Unit, tasksBadge: Int, mod
             .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        DockItem(stringResource(R.string.tab_week), HgIcons.Hourglass, selected == TAB_WEEK, Modifier.weight(1f)) { onSelect(TAB_WEEK) }
+        DockItem(stringResource(R.string.tab_week), HgIcons.Event, selected == TAB_WEEK, Modifier.weight(1f)) { onSelect(TAB_WEEK) }
         DockItem(stringResource(R.string.tasks), HgIcons.Checklist, selected == TAB_TASKS, Modifier.weight(1f), badge = tasksBadge) { onSelect(TAB_TASKS) }
         DockItem(stringResource(R.string.tab_review), HgIcons.Chart, selected == TAB_REVIEW, Modifier.weight(1f)) { onSelect(TAB_REVIEW) }
     }

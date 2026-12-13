@@ -10,10 +10,11 @@ something, press **Start** when you begin, and Hourglass counts down what's left
 
 Hourglass's design is called **Dune Night**, made in Google Stitch:
 
-- **A real hourglass.** The Week screen, the timer and the "you're focusing" screen show a glowing
-  glass whose sand runs from the top bulb into the bottom one (the session's sand, or the week's
-  when a session has no time limit). A locked session gets sand-colored caps and a lock at the
-  waist. Each goal card has a slim hourglass that fills as the week's hours get done.
+- **A ring of time.** The timer and the "you're focusing" screen show a glowing ring around the
+  big countdown: the arc is the time that's left (of the goal's week on the timer, of the session
+  on the "you're focusing" screen). A locked session's ring turns sand-gold, with a lock. The
+  running session's card on the Week screen has a small ring with the goal's emoji, and each goal
+  card has a bar that fills as the week's hours get done.
 - **A quiet desert night.** Deep midnight surfaces with glowing sand-gold; the app stays dark
   whatever the phone's setting. Each goal has its own color, used on its cards, bars, check circles
   and timer.
@@ -24,7 +25,8 @@ Hourglass's design is called **Dune Night**, made in Google Stitch:
   `app/src/main/assets/licenses/`.
 - **Three tabs** in a floating dock: **Week** (your goals), **Tasks** and **Review**. Settings
   are behind the sliders button on the Week screen.
-- **The icon** is the same glass, half run through, with a one-color version for themed icons.
+- **The icon** is the same ring, three quarters left, with a one-color version for themed icons;
+  the status bar shows it too while a session runs.
 
 ## Languages
 

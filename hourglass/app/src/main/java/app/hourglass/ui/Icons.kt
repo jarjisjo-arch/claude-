@@ -79,13 +79,6 @@ object HgIcons {
     val Event by lazy { icon("Event", line(rect(3f, 4f, 18f, 18f, 2.5f)), line("M16 2v4M8 2v4M3 10h18")) }
     val Clock by lazy { icon("Clock", line(circle(12f, 12f, 9f)), line("M12 7v5l3 2")) }
     val Timer by lazy { icon("Timer", line("M10 2h4M12 14l3-3"), line(circle(12f, 14f, 8f))) }
-    val Hourglass by lazy {
-        icon(
-            "Hourglass",
-            line("M6 2h12M6 22h12"),
-            line("M7.5 2c0 5 4.5 6.5 4.5 10S7.5 17 7.5 22M16.5 2c0 5-4.5 6.5-4.5 10s4.5 5 4.5 10"),
-        )
-    }
     val Checklist by lazy { icon("Checklist", line("m3 17 2 2 4-4"), line("m3 7 2 2 4-4"), line("M13 6h8M13 12h8M13 18h8")) }
     val Chart by lazy { icon("Chart", line("M5 21V13M12 21V4M19 21v-6")) }
     val Settings by lazy { icon("Settings", line("M20 7h-9M14 17H4"), line(circle(17f, 17f, 3f)), line(circle(7f, 7f, 3f))) }

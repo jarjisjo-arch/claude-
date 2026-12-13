@@ -179,7 +179,7 @@ fun PlanScreen(data: AppData, now: Long, nav: Nav) {
 private fun FreeTimeInvite(onSet: () -> Unit) {
     val c = Hg.colors
     HgCard {
-        IconTile(HgIcons.Hourglass, tint = c.accent)
+        IconTile(HgIcons.Clock, tint = c.accent)
         Gap(14.dp)
         Text(stringResource(R.string.free_time_question), style = Hg.type.titleSmall, color = c.text)
         Gap(6.dp)

@@ -60,7 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.hourglass.Graph
 import app.hourglass.R
@@ -147,7 +149,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "header") {
-            WeekHeader(week = week, now = now, progress = progress, running = active?.isRunning == true, onSettings = { nav.settings() })
+            WeekHeader(week = week, now = now, progress = progress, onSettings = { nav.settings() })
         }
         saveProblem?.let { saveProblemKind ->
             item(key = "save-problem") {
@@ -251,7 +253,7 @@ fun Pace.tickFraction(): Float? {
 }
 
 @Composable
-private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, running: Boolean, onSettings: () -> Unit) {
+private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, onSettings: () -> Unit) {
     val c = Hg.colors
     val daysLeft = 7 - ChronoUnit.DAYS.between(week.startDate, toDate(now, week.zone)).toInt()
     val targetMs = progress.sumOf { it.target.targetMs }
@@ -276,34 +278,21 @@ private fun WeekHeader(week: Week, now: Long, progress: List<GoalProgress>, runn
         }
         if (targetMs > 0) {
             Gap(20.dp)
-            WeekHero(progress, targetMs, running)
+            WeekHero(progress, targetMs)
         }
     }
 }
 
-/** The week at a glance: a glowing hourglass, the hours done, and the week as layers of sand. */
+/** The week at a glance: the hours done, and the week as layers of sand. */
 @Composable
-private fun WeekHero(progress: List<GoalProgress>, targetMs: Long, running: Boolean) {
+private fun WeekHero(progress: List<GoalProgress>, targetMs: Long) {
     val c = Hg.colors
     val doneMs = progress.sumOf { minOf(it.doneMs, it.target.targetMs) }
-    HgCard(grain = true, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Glass(
-                left = 1f - doneMs.toFloat() / targetMs,
-                color = c.accent,
-                state = GlassState.RUNNING,
-                modifier = Modifier.width(60.dp),
-                showLock = false,
-                flowing = running,
-            )
-            Spacer(Modifier.width(22.dp))
-            Column(Modifier.weight(1f)) {
-                Text(formatDuration(progress.sumOf { it.doneMs }), style = Hg.type.displayLarge, color = c.text, maxLines = 1)
-                Gap(2.dp)
-                Text(stringResource(R.string.header_done_of, formatDuration(targetMs)), style = Hg.type.bodyMedium, color = c.textSecondary)
-            }
-        }
-        Gap(22.dp)
+    HgCard(grain = true, padding = PaddingValues(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 16.dp)) {
+        Text(formatDuration(progress.sumOf { it.doneMs }), style = Hg.type.displayLarge, color = c.text, maxLines = 1)
+        Gap(2.dp)
+        Text(stringResource(R.string.header_done_of, formatDuration(targetMs)), style = Hg.type.bodyMedium, color = c.textSecondary)
+        Gap(20.dp)
         val tick = progress.sumOf { p -> (p.pace.tickFraction() ?: 1f).toDouble() * p.target.targetMs }.toFloat() / targetMs
         WeekStrata(
             parts = progress.map { GoalPalette.color(it.goal.colorIndex) to minOf(it.doneMs, it.target.targetMs).toFloat() / targetMs },
@@ -435,9 +424,7 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
                     }
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            GoalVessel(p.doneMs.toFloat() / targetMs, color)
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             HgIconButton(
                 HgIcons.Play,
                 stringResource(R.string.start_x, goal.name),
@@ -449,6 +436,8 @@ private fun GoalCard(p: GoalProgress, canStart: Boolean, onStart: () -> Unit, on
                 enabled = canStart,
             )
         }
+        Gap(12.dp)
+        SandBar(p.doneMs.toFloat() / targetMs, color, tick = p.pace.tickFraction())
         p.lastNote?.next?.takeIf { it.isNotBlank() }?.let { next ->
             Gap(12.dp)
             Row(verticalAlignment = Alignment.Top) {
@@ -476,20 +465,24 @@ private fun PaceLine(pace: Pace) {
     Text(text, style = Hg.type.bodyMedium, color = color, maxLines = 2)
 }
 
-/** How full the hourglass is: the session's time when it has a length, otherwise the week's. */
-fun glassLeft(active: ActiveSession, now: Long, progress: GoalProgress): Float {
-    val planned = active.plannedMs
-    return if (planned != null && planned > 0) {
-        1f - active.elapsedMs(now).toFloat() / planned
-    } else {
-        1f - progress.doneMs.toFloat() / progress.target.targetMs.coerceAtLeast(1)
-    }
+/** How much of the goal's week is still left (0 to 1): the arc of its time ring. */
+fun ringLeft(progress: GoalProgress): Float =
+    1f - progress.doneMs.toFloat() / progress.target.targetMs.coerceAtLeast(1)
+
+fun ringState(active: ActiveSession, now: Long): RingState = when {
+    active.isLocked(now) -> RingState.LOCKED
+    active.isRunning -> RingState.RUNNING
+    else -> RingState.PAUSED
 }
 
-fun glassState(active: ActiveSession, now: Long): GlassState = when {
-    active.isLocked(now) -> GlassState.LOCKED
-    active.isRunning -> GlassState.RUNNING
-    else -> GlassState.PAUSED
+/** The goal's emoji (or first letter), for the middle of its ring. */
+@Composable
+fun RingMark(goal: Goal, color: Color, size: TextUnit) {
+    if (goal.emoji.isNotBlank()) {
+        Text(goal.emoji, fontSize = size, lineHeight = size * 1.25f)
+    } else {
+        Text(goal.name.trim().take(1).uppercase(), style = Hg.type.titleMedium.copy(fontSize = size, lineHeight = size * 1.25f), color = color)
+    }
 }
 
 /** The running session, at the top of the Week tab. Tap it for the full-screen timer. */
@@ -509,7 +502,14 @@ private fun NowCard(
     val remaining = progress.target.targetMs - progress.doneMs
     HgCard(onClick = onOpen, border = color.copy(alpha = 0.35f), color = c.surface) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Glass(glassLeft(active, now, progress), color, glassState(active, now), Modifier.width(66.dp), showLock = false)
+            val reached = remaining <= 0
+            TimeRing(
+                left = if (reached) 1f else ringLeft(progress),
+                color = if (reached) c.good else color,
+                modifier = Modifier.width(68.dp),
+                state = ringState(active, now),
+                stroke = 5.dp,
+            ) { RingMark(goal, color, 22.sp) }
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -766,7 +766,7 @@ private fun PlanInviteRow(onOpen: () -> Unit) {
     val c = Hg.colors
     HgCard(onClick = onOpen, padding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(HgIcons.Hourglass, tint = c.accent)
+            IconTile(HgIcons.Clock, tint = c.accent)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.plan_your_hours), style = Hg.type.labelLarge, color = c.text)
@@ -788,7 +788,9 @@ private fun EmptyState(onAdd: () -> Unit) {
         Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 8.dp, start = 12.dp, end = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Glass(left = 0.64f, color = c.accent, state = GlassState.RUNNING, modifier = Modifier.width(132.dp))
+        TimeRing(left = 0.64f, color = c.accent, modifier = Modifier.width(132.dp)) {
+            Icon(HgIcons.Target, null, Modifier.size(40.dp), tint = c.accent)
+        }
         Gap(30.dp)
         Text(stringResource(R.string.plan_your_week), style = Hg.type.titleMedium, color = c.text, textAlign = TextAlign.Center)
         Gap(10.dp)

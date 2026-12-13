@@ -142,7 +142,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
                     title = stringResource(R.string.your_hours),
                     subtitle = settings.freeTime?.let { stringResource(R.string.x_free_a_week, formatDuration(it.weekTotalMinutes * MINUTE)) }
                         ?: stringResource(R.string.set_free_time_and_plan),
-                    icon = HgIcons.Hourglass,
+                    icon = HgIcons.Clock,
                     onClick = { nav.plan() },
                     trailing = { Icon(HgIcons.ChevronRight, null, Modifier.size(18.dp), tint = c.textTertiary) },
                 )
@@ -307,7 +307,7 @@ fun SettingsScreen(data: AppData, now: Long, nav: Nav) {
 
             Gap(36.dp)
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(HgIcons.Hourglass, null, Modifier.size(22.dp), tint = c.accent)
+                TimeRing(left = 0.75f, color = c.accent, modifier = Modifier.size(26.dp), stroke = 2.5.dp)
                 Gap(8.dp)
                 Text("Hourglass ${version ?: ""}".trim(), style = Hg.type.labelMedium, color = c.textSecondary)
                 Gap(4.dp)

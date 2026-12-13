@@ -95,7 +95,7 @@ object Notifier {
     private fun timeOfDay(ctx: Context, ms: Long): String = DateFormat.getTimeFormat(ctx).format(Date(ms))
 
     private fun base(ctx: Context, channel: String) = NotificationCompat.Builder(ctx, channel)
-        .setSmallIcon(R.drawable.ic_stat_hourglass)
+        .setSmallIcon(R.drawable.ic_stat_ring)
         .setContentIntent(openApp(ctx))
 
     /** Posts (or removes) the ongoing session notification. */

@@ -15,10 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.hourglass.R
 import app.hourglass.logic.MINUTE
 import app.hourglass.logic.formatClock
@@ -42,13 +44,13 @@ import app.hourglass.ui.ButtonSize
 import app.hourglass.ui.ButtonStyle
 import app.hourglass.ui.FixedDigits
 import app.hourglass.ui.Gap
-import app.hourglass.ui.Glass
-import app.hourglass.ui.GlassState
 import app.hourglass.ui.HgButton
 import app.hourglass.ui.HgIcons
 import app.hourglass.ui.MainActivity
 import app.hourglass.ui.Pill
 import app.hourglass.ui.PillTone
+import app.hourglass.ui.RingState
+import app.hourglass.ui.TimeRing
 import app.hourglass.ui.rememberNow
 import app.hourglass.ui.sandGrain
 import app.hourglass.ui.timeOfDay
@@ -176,27 +178,39 @@ internal fun BlockScreen(
                 goalName != null -> Pill(stringResource(R.string.focusing_on_x, goalName), PillTone.Sand, dot = true)
                 else -> Pill(stringResource(R.string.focusing), PillTone.Sand, dot = true)
             }
-            Gap(24.dp)
-            Glass(
+            Gap(28.dp)
+            // The session's ring: the arc is the time left, which the big number counts down.
+            TimeRing(
                 left = left,
                 color = color,
+                modifier = Modifier.size(228.dp),
                 state = when {
-                    !stillBlocked -> GlassState.PAUSED
-                    locked -> GlassState.LOCKED
-                    else -> GlassState.RUNNING
+                    !stillBlocked -> RingState.PAUSED
+                    locked -> RingState.LOCKED
+                    else -> RingState.RUNNING
                 },
-                modifier = Modifier.height(180.dp),
-            )
-            Gap(28.dp)
-            if (timeLeft != null) {
-                FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.hero.copy(fontSize = Hg.type.hero.fontSize * 0.85f), color = c.text)
-                Text(
-                    if (locked) stringResource(R.string.until_x_opens, appName) else stringResource(R.string.left_in_session),
-                    style = Hg.type.bodyMedium,
-                    color = c.textSecondary,
-                )
-                Gap(20.dp)
+                stroke = 10.dp,
+            ) {
+                if (timeLeft != null) {
+                    Column(Modifier.widthIn(max = 170.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (locked) {
+                            Icon(HgIcons.Lock, null, Modifier.size(20.dp), tint = c.accent)
+                            Gap(6.dp)
+                        }
+                        FixedDigits(formatClock(timeLeft, roundUp = true), style = Hg.type.hero.copy(fontSize = 38.sp, lineHeight = 44.sp), color = c.text)
+                        Gap(2.dp)
+                        Text(
+                            if (locked) stringResource(R.string.until_x_opens, appName) else stringResource(R.string.left_in_session),
+                            style = Hg.type.bodySmall,
+                            color = c.textSecondary,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                } else {
+                    Icon(HgIcons.Ban, null, Modifier.size(44.dp), tint = if (stillBlocked) color else c.textTertiary)
+                }
             }
+            Gap(28.dp)
             Text(
                 if (stillBlocked) stringResource(R.string.x_can_wait, appName) else stringResource(R.string.x_is_open_again, appName),
                 style = Hg.type.titleMedium,
