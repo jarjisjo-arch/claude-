@@ -10,10 +10,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission
-        android:name="android.permission.SCHEDULE_EXACT_ALARM"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <!--
+        Exact alarms (session end, reminders) where the user allows them. Google Play only lets alarm
+        clock and calendar apps use USE_EXACT_ALARM, so Hourglass asks for SCHEDULE_EXACT_ALARM and
+        falls back to inexact alarms when it isn't granted (Alarms.setExact).
+    -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- App blocking: see which app is open (Usage access) and show the block screen over it. -->
     <uses-permission

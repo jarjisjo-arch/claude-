@@ -123,7 +123,7 @@ class FocusServiceTest {
 
     @Test
     fun whileAppsAreBlockedACheckEveryMinuteKeepsBlockingOn() {
-        ShadowAlarmManager.setCanScheduleExactAlarms(true) // as on a phone: Hourglass declares USE_EXACT_ALARM
+        ShadowAlarmManager.setCanScheduleExactAlarms(true) // as on a phone where exact alarms are allowed
         try {
             checkEveryMinute()
         } finally {
