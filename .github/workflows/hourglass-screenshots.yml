@@ -1,0 +1,62 @@
+name: Hourglass screenshots
+
+# Renders the app's main screens (English and Arabic) without a phone, using the Robolectric
+# screenshot tests, and publishes them as screenshots.zip on the "hourglass-screenshots" release.
+# Used to make the Google Play store screenshots.
+
+on:
+  push:
+    branches: [ccr-4cef9ec3-whzcx2]
+    paths:
+      - 'hourglass/app/src/main/**'
+      - 'hourglass/app/src/test/java/app/hourglass/ScreenshotTest.kt'
+      - '.github/workflows/hourglass-screenshots.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hourglass-screenshots
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: hourglass
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Check the Gradle wrapper is the official one
+        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check --strict
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            hourglass/**/*.gradle.kts
+            hourglass/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Render the screens
+        run: ./gradlew --no-daemon testDebugUnitTest -Pscreenshots=true --tests '*ScreenshotTest'
+
+      - name: Publish screenshots.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd app/build/screenshots && zip -q "$RUNNER_TEMP/screenshots.zip" *.png)
+          TAG=hourglass-screenshots
+          git tag -f "$TAG" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$TAG"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$RUNNER_TEMP/screenshots.zip" --clobber
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/screenshots.zip" --title "Hourglass screenshots" \
+              --notes "The app's screens rendered by the screenshot tests, for the store listing." --prerelease --verify-tag
+          fi
