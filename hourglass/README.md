@@ -173,7 +173,7 @@ Closing the add/edit sheet keeps what you typed.
 Requires JDK 17+ and the Android SDK (platform 36).
 
 ```sh
-./gradlew testDebugUnitTest assembleRelease
+./gradlew testDebugUnitTest assembleRelease bundleRelease
 # Also render the main screens to app/build/screenshots (no phone needed):
 ./gradlew testDebugUnitTest -Pscreenshots=true
 ```
@@ -195,7 +195,10 @@ app's words in both languages (repeat rules, durations, Arabic plurals and digit
 screenshot tests also draw the main screens in Arabic (`a01`–`a14`).
 
 GitHub Actions (`.github/workflows/hourglass-apk.yml`) builds every push, signs the APK with the
-repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release. The actions
+repository's `KEYSTORE_*` secrets and publishes it to the `hourglass-latest` release, next to
+`Hourglass.aab`, the bundle for Google Play. On Play the same key is the *upload key*: Google signs
+the app people install from Play with its own key (Play App Signing), so the Play app and the APK
+from the link are signed differently and can't update each other. The actions
 it uses are pinned to exact commit SHAs, and the Gradle distribution and wrapper JAR are checked
 against Gradle's published SHA-256 checksums. The copy of Android that the Robolectric tests run
 on (about 200 MB) comes through Gradle like the other dependencies, so a dropped download is

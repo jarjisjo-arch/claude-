@@ -22,7 +22,7 @@ android {
     defaultConfig {
         applicationId = "app.hourglass"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
     }

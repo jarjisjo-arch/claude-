@@ -63,7 +63,7 @@ jobs:
           KEYSTORE_KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
         run: |
           set -o pipefail
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease bundleRelease 2>&1 | tee "$RUNNER_TEMP/gradle.log"
 
       - name: Report build errors
         if: failure()
@@ -113,19 +113,36 @@ jobs:
           fi
           exit $fail
 
+      - name: Check the Play bundle is signed with the upload key
+        # Google Play re-signs the app with its own key (Play App Signing); the bundle we upload
+        # must be signed with the upload key, which is the same KEYSTORE_* key as the APK.
+        run: |
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          OUT="$(jarsigner -verify -verbose -certs "$AAB" 2>&1 || true)"
+          if ! echo "$OUT" | grep -q 'jar verified'; then
+            echo "::error::The Play bundle isn't signed: $(echo "$OUT" | tail -3 | tr '\n' ' ')"
+            exit 1
+          fi
+          if echo "$OUT" | grep -q 'CN=Android Debug'; then
+            echo "::error::The Play bundle is signed with the debug key."
+            exit 1
+          fi
+
       - name: Publish to the hourglass-latest release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Hourglass.apk"
+          # Hourglass.aab is for Google Play only (phones install the APK).
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/Hourglass.aab"
           TAG=hourglass-latest
           git tag -f "$TAG" "$GITHUB_SHA"
           git push -f origin "refs/tags/$TAG"
           NOTES="Hourglass version 1.0.${{ github.run_number }}, built $(date -u +%Y-%m-%d). On your Android phone, download Hourglass.apk and open it to install or update."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$RUNNER_TEMP/Hourglass.apk" --clobber
+            gh release upload "$TAG" "$RUNNER_TEMP/Hourglass.apk" "$RUNNER_TEMP/Hourglass.aab" --clobber
             gh release edit "$TAG" --title "Hourglass (latest)" --notes "$NOTES"
           else
-            gh release create "$TAG" "$RUNNER_TEMP/Hourglass.apk" --title "Hourglass (latest)" --notes "$NOTES" --verify-tag
+            gh release create "$TAG" "$RUNNER_TEMP/Hourglass.apk" "$RUNNER_TEMP/Hourglass.aab" --title "Hourglass (latest)" --notes "$NOTES" --verify-tag
           fi
